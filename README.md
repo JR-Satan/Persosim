@@ -15,10 +15,6 @@ with deliberately comparable memory paths:
 - `a_mem` — a dependency-free associative-memory implementation that combines
   semantic similarity, lexical overlap, and task-note graph links.
 
-The public `lightmem`, `structmem`, and `a_mem` implementations are clean,
-reproducible adapters designed for this benchmark; they do not vendor or claim
-to reproduce the respective upstream projects' implementation details.
-
 The repository includes released 20-persona and 100-persona Lifelong
 aggregates, each with 50 tasks per persona, plus
 `persona_instances_5x20.jsonl` metadata (100 instances, five balanced
