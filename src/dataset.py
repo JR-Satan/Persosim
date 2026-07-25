@@ -115,7 +115,7 @@ def _load_research_lifeline(path: Path, payload: dict[str, Any]) -> tuple[Person
             tasks.append(Task(task_id, request, str(attachment_text) if attachment_text is not None else None, (cues[0], cues[1]), evaluation))
         if len(tasks) != 50:
             raise ValueError(f"{persona_id}: released lifeline must contain 50 tasks")
-        personas.append(Persona(persona_id, f"PersonSim persona {persona_id}", tuple(tasks)))
+        personas.append(Persona(persona_id, f"PersoSim persona {persona_id}", tuple(tasks)))
     if len(personas) != len({persona.persona_id for persona in personas}):
         raise ValueError("released lifeline must contain uniquely identified personas")
     return tuple(personas)

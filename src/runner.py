@@ -1,4 +1,4 @@
-"""A compact on-policy Lifelong runner shared by NaiveRAG and Mem0."""
+"""A compact on-policy Lifelong runner shared by all public memory adapters."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from .adapters.a_mem import AMemAdapter
+from .adapters.lightmem import LightMemAdapter
 from .adapters.mem0 import Mem0Adapter
 from .adapters.naive_rag import NaiveRAGAdapter
+from .adapters.structmem import StructMemAdapter
 from .client import ChatClient, OpenAICompatibleClient
 from .config import ProviderSettings, load_settings
 from .dataset import Persona, Task, load_dataset
@@ -74,9 +77,16 @@ def _memory_backend(
     *, client: ChatClient,
     embedding: ProviderSettings,
     memory_llm: ProviderSettings | None = None,
+    store_dir: Path | None = None,
 ) -> MemoryBackend:
     if config.memory_system == "naive_rag":
         return NaiveRAGAdapter(persona_id=config.persona_id, embedder=_ClientEmbedder(client, embedding))
+    if config.memory_system == "lightmem":
+        return LightMemAdapter(persona_id=config.persona_id, embedder=_ClientEmbedder(client, embedding))
+    if config.memory_system == "structmem":
+        return StructMemAdapter(persona_id=config.persona_id, embedder=_ClientEmbedder(client, embedding))
+    if config.memory_system == "a_mem":
+        return AMemAdapter(persona_id=config.persona_id, embedder=_ClientEmbedder(client, embedding))
     if config.memory_system == "mem0":
         if memory_llm is None:
             raise RuntimeError("Mem0 requires a memory LLM setting")
@@ -86,14 +96,14 @@ def _memory_backend(
             base_url=memory_llm.base_url,
             llm_model=memory_llm.model,
             embedding_model=embedding.model,
-            store_dir=config.output_root / config.memory_system / config.run_id / config.persona_id / "native_store",
+            store_dir=store_dir or config.output_root / config.memory_system / config.run_id / config.persona_id / "native_store",
         )
-    raise ValueError("memory_system must be naive_rag or mem0")
+    raise ValueError("unsupported memory system")
 
 
 def _messages_for_simulator(persona: Persona, task: Task, cue: str, transcript: list[dict[str, str]]) -> list[dict[str, str]]:
     return [
-        {"role": "system", "content": "You simulate the named PersonSim user. Return one natural user message only; do not mention hidden evaluation or benchmark fields."},
+        {"role": "system", "content": "You simulate the named PersoSim user. Return one natural user message only; do not mention hidden evaluation or benchmark fields."},
         {"role": "user", "content": json.dumps({
             "persona": persona.profile, "request": task.request, "attachment": task.attachment,
             "cue": cue, "transcript": transcript,

@@ -53,7 +53,7 @@ def load_settings(config_path: Path, role: str, *, model: str | None = None) -> 
     requested_model = model or values.get("model")
     if not requested_model:
         raise ValueError(f"{role}: a model is required")
-    # Existing PersonSim server configs expose a five-key ChatAnywhere relay
+    # Existing PersoSim server configs expose a five-key ChatAnywhere relay
     # pool plus an official DeepSeek evaluator route. Use relay slot 1 for this
     # single-user public runner; callers that need concurrent slots should pass
     # an explicit role section or run a scheduler above this package.

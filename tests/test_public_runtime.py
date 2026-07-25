@@ -7,10 +7,14 @@ import pytest
 
 from src.adapters.mem0 import Mem0Adapter
 from src.adapters.naive_rag import NaiveRAGAdapter
+from src.adapters.a_mem import AMemAdapter
+from src.adapters.lightmem import LightMemAdapter
+from src.adapters.structmem import StructMemAdapter
 from src.dataset import load_dataset
 from src.memory import MemoryWrite
 from src.runner import LifelongRunConfig, run_lifelong
 from src.config import load_settings
+from src.scaling import build_evaluator_pass_experience_pool, run_scaling, ScalingRunConfig
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +60,24 @@ def test_naive_rag_returns_recent_and_one_older():
     assert [candidate.retrieval_kind for candidate in found] == ["recent", "semantic"]
     assert found[0].source_task_id == "task_003"
     assert found[1].source_task_id != "task_003"
+
+
+@pytest.mark.parametrize("adapter_class,kind", [
+    (LightMemAdapter, "flat_semantic"),
+    (StructMemAdapter, "topic_summary"),
+    (AMemAdapter, "associative_graph"),
+])
+def test_public_memory_adapters_are_persona_scoped(adapter_class, kind):
+    adapter = adapter_class("demo_001", FakeEmbedder())
+    for number in range(1, 4):
+        adapter.write_task(MemoryWrite("demo_001", f"task_{number:03d}", (
+            {"role": "user", "content": f"schedule item {number}"},
+            {"role": "assistant", "content": f"confirmed item {number}"},
+        )))
+    found = adapter.retrieve("schedule item", 2)
+    assert found and all(item.source_user_id == "demo_001" for item in found)
+    assert all(item.retrieval_kind == kind for item in found)
+    assert all(item.source_task_id for item in found)
 
 
 def test_mem0_adapter_requires_local_provenance(tmp_path):
@@ -113,3 +135,51 @@ def test_simple_global_config_shares_one_key_across_roles(tmp_path):
     assert agent.api_key == simulator.api_key == "one-key"
     assert agent.base_url == simulator.base_url == "https://provider.invalid/v1"
     assert (agent.model, simulator.model) == ("agent-model", "simulator-model")
+
+
+def _fake_config(path: Path) -> Path:
+    path.write_text("\n".join(
+        f"[{role}]\nmodel = \"fake\"\napi_key = \"x\"\nbase_url = \"https://example.invalid/v1\""
+        for role in ("tested_agent", "user_simulator", "evaluator", "embedding", "memory")
+    ), encoding="utf-8")
+    return path
+
+
+def test_scaling_runs_all_memory_system_paths_and_filters_pool(tmp_path):
+    config = _fake_config(tmp_path / "api.md")
+    personas = ("cap_002", "cap_001", "cap_015")
+
+    def mem0_test_backend(run_config, client, embedding):
+        # The Mem0 package is optional; this exercises the same runner contract
+        # without requiring a provider-backed Mem0 service in the test suite.
+        return NaiveRAGAdapter(run_config.persona_id, FakeEmbedder())
+
+    for system in ("naive_rag", "lightmem", "structmem", "a_mem", "mem0"):
+        for persona_id in personas:
+            run_lifelong(LifelongRunConfig(
+                data_path=RESEARCH_LIFELINE, output_root=tmp_path / "out", run_id="lifelong",
+                persona_id=persona_id, memory_system=system, task_limit=2, config_path=config,
+            ), client=FakeClient(), backend_factory=mem0_test_backend if system == "mem0" else None)
+        lifelong_root = tmp_path / "out" / system / "lifelong"
+        if system == "naive_rag":
+            evaluations = lifelong_root / "cap_001" / "evaluation_results.jsonl"
+            rows = [json.loads(line) for line in evaluations.read_text(encoding="utf-8").splitlines()]
+            rows[0]["evaluation"] = {"pass": False, "failure_flags": ["test_filter"]}
+            evaluations.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+        pool_path = tmp_path / "pools" / f"{system}.json"
+        pool = build_evaluator_pass_experience_pool(lifelong_root=lifelong_root, output_path=pool_path)
+        assert pool["memory_system"] == system
+        assert all(row["evaluator_pass"] for row in pool["records"])
+        if system == "naive_rag":
+            assert "cap_001:task_001" not in {row["memory_id"] for row in pool["records"]}
+        summary = run_scaling(ScalingRunConfig(
+            data_path=RESEARCH_LIFELINE, output_root=tmp_path / "out", run_id="k2",
+            persona_id="cap_002", peer_pool_path=pool_path, memory_system=system,
+            peer_k=2, task_limit=2, config_path=config,
+        ), client=FakeClient(), backend_factory=mem0_test_backend if system == "mem0" else None)
+        assert summary["status"] == "complete"
+        result_path = tmp_path / "out" / system / "scaling" / "k2" / "cap_002" / "task_results.jsonl"
+        result = json.loads(result_path.read_text(encoding="utf-8").splitlines()[0])
+        for phase in result["scaling_retrieval"]:
+            assert len(phase["peer_memory_ids"]) == 2
+            assert all(not memory_id.startswith("cap_002:") for memory_id in phase["peer_memory_ids"])

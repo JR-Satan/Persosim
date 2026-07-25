@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 
-parser = argparse.ArgumentParser(description="Validate released PersonSim persona-instance metadata without model calls.")
+parser = argparse.ArgumentParser(description="Validate released PersoSim persona-instance metadata without model calls.")
 parser.add_argument("--data", type=Path, default=Path("data/persona_instances_5x20.jsonl"))
 args = parser.parse_args()
 rows = [json.loads(line) for line in args.data.read_text(encoding="utf-8").splitlines() if line.strip()]

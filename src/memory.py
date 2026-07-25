@@ -9,6 +9,7 @@ from typing import Protocol
 
 MEMORY_TOKEN_BUDGET = 2048
 NAIVE_RAG_POLICY_ID = "recent_plus_one_semantic_v1"
+MEMORY_SYSTEMS = ("naive_rag", "mem0", "lightmem", "structmem", "a_mem")
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class MemoryCandidate:
     text: str
     score: float | None
     retrieval_kind: str
+    source_task_ids: tuple[str, ...] = ()
 
 
 class MemoryBackend(Protocol):

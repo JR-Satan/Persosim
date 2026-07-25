@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.dataset import load_dataset
 from src.runner import LifelongRunConfig, run_lifelong
+from src.memory import MEMORY_SYSTEMS
 
 
 DEFAULT_MODELS = ("deepseek-v4-flash", "gpt-4o-mini", "gemini-3-flash-preview", "claude-haiku-4-5-20251001")
@@ -14,7 +15,7 @@ parser.add_argument("--output-root", type=Path, default=Path("outputs/model_axis
 parser.add_argument("--run-id", required=True)
 parser.add_argument("--model", action="append", choices=DEFAULT_MODELS)
 parser.add_argument("--persona-id", action="append")
-parser.add_argument("--memory-system", choices=("naive_rag", "mem0"), default="naive_rag")
+parser.add_argument("--memory-system", choices=MEMORY_SYSTEMS, default="naive_rag")
 parser.add_argument("--task-limit", type=int)
 parser.add_argument("--config", type=Path, default=Path("configs/api.md"))
 parser.add_argument("--user-simulator-model", default="gpt-4o-mini")

@@ -6,7 +6,7 @@ from pathlib import Path
 from src.dataset import load_dataset
 
 
-parser = argparse.ArgumentParser(description="Validate a PersonSim public-lifeline dataset without model calls.")
+parser = argparse.ArgumentParser(description="Validate a PersoSim public-lifeline dataset without model calls.")
 parser.add_argument("--data", type=Path, default=Path("data/20user_lifeline.json"))
 args = parser.parse_args()
 personas = load_dataset(args.data)

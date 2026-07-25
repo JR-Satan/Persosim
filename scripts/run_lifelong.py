@@ -4,14 +4,15 @@ import argparse
 from pathlib import Path
 
 from src.runner import LifelongRunConfig, run_lifelong
+from src.memory import MEMORY_SYSTEMS
 
 
-parser = argparse.ArgumentParser(description="Run one fresh on-policy PersonSim Lifelong path.")
+parser = argparse.ArgumentParser(description="Run one fresh on-policy PersoSim Lifelong path.")
 parser.add_argument("--data", type=Path, default=Path("data/20user_lifeline.json"))
 parser.add_argument("--output-root", type=Path, default=Path("outputs"))
 parser.add_argument("--run-id", required=True)
 parser.add_argument("--persona-id", required=True)
-parser.add_argument("--memory-system", choices=("naive_rag", "mem0"), default="naive_rag")
+parser.add_argument("--memory-system", choices=MEMORY_SYSTEMS, default="naive_rag")
 parser.add_argument("--task-limit", type=int)
 parser.add_argument("--config", type=Path, default=Path("configs/api.md"))
 parser.add_argument("--tested-agent-model")
