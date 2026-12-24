@@ -17,7 +17,7 @@ is the supported native preparation profile, with four **separate** environments
 a selected native environment. Merely selecting `--native` does not install it.
 An existing environment can prepare the pinned profile with
 `python -m pip install -r requirements/core-lock.txt -e .`. The broader
-`python -m pip install -e '.[test]'` installs from lower bounds and is not the
+`python -m pip install -e .` installs from lower bounds and is not the
 locked reproduction profile.
 A wheel alone does not carry the checkout's scripts and native vendor trees.
 
@@ -50,10 +50,8 @@ Bootstrap options retained for controlled setup:
   `--input-manifest FILE` supplies an explicit size/SHA-256 manifest.
 - `--full-release`: explicitly require/validate the optional 100-user pair too.
 - `--check-only`: read-only package/input/tokenizer/model/contract checks, with
-  **no pip, downloads, cache creation, or pytest**. Incompatible preparation or
-  artifact-producing flags are rejected.
-- `--run-offline-tests`: explicitly run artifact-producing pytest, separately
-  from read-only checks, using fresh external test directories.
+  **no pip, downloads or cache creation**. Incompatible preparation flags are
+  rejected. The public runtime does not include the project test suite or CI.
 - `--skip-check`: preparation/manifest verification only, **not** runtime readiness.
 - `--no-model-prefetch`: compatibility flag; models are never prefetched implicitly.
 
@@ -76,7 +74,7 @@ prepared interpreter. It can fail on incompatible native dependencies even when
 file hashes match. Neither check runs the complete native conversation pipeline
 or contacts a live model provider. See [REPRODUCIBILITY](REPRODUCIBILITY.md).
 
-## Artificial contract checks
+## Optional offline runtime
 
 The stdlib-only generator writes into a new/empty external directory:
 
@@ -89,22 +87,14 @@ constructs fictitious records and a separate synthetic provenance manifest; it
 does not read released records, API files, caches, or prior runs.
 
 ```sh
-.venv/bin/python -B -m pytest -q
 .venv/bin/python -B scripts/run_offline_chain.py --output-root "$PERSOSIM_OUTPUT_ROOT/artificial-chain"
 ```
 
-Default pytest uses fresh external synthetic inputs and output directories,
-collecting `tests/` and `memory_agent/integration/tests/`. It does not collect
-`memory_agent/{mem0,a_mem,structmem,lightmem}/tests/`. External network access is
-blocked. A missing tokenizer/dependency/model is reported, not silently replaced
-with a different tokenizer or a successful live test.
-
-Optional **loopback** wire tests use `-m loopback --allow-loopback`; that option
-opens local sockets only, never external routes. Optional **native** tests select
-one native directory explicitly with that system's interpreter. Historical output
-checks are opt-in and must receive an explicit external directory; no old runs
-are discovered in the source tree. These categories must not be presented as
-provider-backed evaluation.
+This entry point runs the same Lifelong/Scaling stages with scripted responses
+and requires no provider key. It is optional runtime verification, not a unit
+test suite or a model-quality experiment. Missing tokenizer/dependency/model
+resources are reported rather than silently substituted. Historical artifacts
+are not discovered automatically.
 
 ## Staged core reproduction
 

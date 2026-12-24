@@ -11,7 +11,6 @@ prepare the separate **Linux/Python 3.11** environment from the checkout root:
 
 ```sh
 python3 -B setup_runtime.py --native mem0 --install-native --native-python python3.11 --skip-check
-memory_agent/mem0/.venv/bin/python -B -m pytest -q memory_agent/mem0/tests
 ```
 
 `requirements/mem0.txt` is the active native pin set. Preparation may download
@@ -28,8 +27,8 @@ memory_agent/mem0/.venv/bin/python -B memory_agent/integration/scripts/run_nativ
 
 This starts a local scripted server, not a live provider. Its inputs and outcomes
 are artificial installation checks. The smoke uses K=1; formal K=2 additionally
-requires a validated `--scaling-preflight`. Local wire **pytest** tests require
-`--allow-loopback`; that flag never permits external networking.
+requires a validated `--scaling-preflight`. The public checkout does not include
+the project test suite or CI workflows.
 
 Each Lifelong user starts empty and writes only actual earlier interactions.
 The local adapter checks task/user/run identity and rejects zero-memory writes;

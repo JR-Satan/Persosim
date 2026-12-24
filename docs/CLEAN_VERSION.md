@@ -62,16 +62,15 @@ read-only checks never download them implicitly.
 
 ## Validation boundaries
 
-Default pytest covers core and integration contracts with external synthetic
-fixtures, not the four heavyweight native directories. Native smoke tests use
-separate interpreters and prepared public resources. Loopback tests are opt-in;
-external providers are not contacted by offline checks. Package and public
-resource preparation may require downloads. These are distinct claims.
+The public release excludes project tests, test helpers and CI workflows.
+Optional core/native offline entry points use scripted responses and prepared
+resources; they are runtime checks, not model-quality measurements. Package and
+public-resource preparation may require downloads, independently of live model
+calls.
 
-No live-provider result, full formal native campaign, or remote CI execution is
-implied by local source/synthetic checks. Missing resources and skipped optional
-checks must remain visible. See [VERIFICATION](VERIFICATION.md) for the current
-execution record.
+No live-provider result or full formal native campaign is implied by these
+checks. Missing resources must remain visible. See [VERIFICATION](VERIFICATION.md)
+for runtime-readiness and release-check commands.
 
 ## Third-party caveats
 

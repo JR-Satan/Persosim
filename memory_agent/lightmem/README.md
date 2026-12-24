@@ -14,7 +14,6 @@ prepare the separate **Linux/Python 3.11** environment from the checkout root:
 ```sh
 python3 -B setup_runtime.py --native lightmem --install-native --native-python python3.11 --skip-check
 python3 -B setup_runtime.py --native lightmem --prepare-models --skip-check
-memory_agent/lightmem/.venv/bin/python -B -m pytest -q memory_agent/lightmem/tests
 ```
 
 `requirements/lightmem.txt` plus the retained bootstrap CPU Torch pin are the
@@ -31,10 +30,10 @@ memory_agent/lightmem/.venv/bin/python -B memory_agent/integration/scripts/run_n
 
 The local scripted server and artificial inputs test installation plumbing.
 The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. Loopback wire pytest tests require `--allow-loopback`;
-external networking remains blocked. Live runs require a private native update route in
-addition to the tested-agent/simulator/evaluator routes; do not publish keys or
-private endpoint values.
+`--scaling-preflight`. The public checkout does not include project tests or
+CI workflows. Live runs require a private native update route in addition to
+the tested-agent/simulator/evaluator routes; do not publish keys or private
+endpoint values.
 
 The local integration checks extraction coverage, retains observed interaction
 provenance/checkpoints, and suppresses content-producing native logs. The reserved

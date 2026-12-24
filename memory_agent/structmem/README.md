@@ -14,7 +14,6 @@ prepare the separate **Linux/Python 3.11** environment from the checkout root:
 ```sh
 python3 -B setup_runtime.py --native structmem --install-native --native-python python3.11 --skip-check
 python3 -B setup_runtime.py --native structmem --prepare-models --skip-check
-memory_agent/structmem/.venv/bin/python -B -m pytest -q memory_agent/structmem/tests
 ```
 
 Use `requirements/structmem.txt` and the bootstrap's retained CPU Torch pin,
@@ -32,9 +31,9 @@ memory_agent/structmem/.venv/bin/python -B memory_agent/integration/scripts/run_
 
 It uses artificial inputs and a local scripted server for installation checks.
 The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. Loopback wire pytest tests require `--allow-loopback`;
-that option never opens external providers. Keep live native-update routing private
-and separate from tested-agent/evaluator credentials.
+`--scaling-preflight`. The public checkout does not include project tests or
+CI workflows. Keep live native-update routing private and separate from
+tested-agent/evaluator credentials.
 
 Local integration repairs include extraction-coverage checks, deterministic
 missing-timestamp **metadata** repair (not memory text/vector replacement),

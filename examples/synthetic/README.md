@@ -17,7 +17,7 @@ licensed external benchmark inputs.
 - Seed, recall, stale, conflict, cross-task dependency, and privacy-boundary cases are artificial. Temporal facts have concrete writers, effective dates, supersession links, and matching evaluator checks. The ten-task canary is dependency-closed without reducing the full population.
 - `synthetic-manifest.json` is separate from these payloads. It records synthetic provenance, counts, file sizes, and SHA-256 hashes. Payloads do not gain synthetic metadata or relaxed schema fields. Bytes are deterministic across output directories.
 
-Callable interface: `generate_synthetic_data(output_dir, users=20)` returns the manifest after writing it. Its module also exports test-only fictitious constants for semantic assertions.
+Callable interface: `generate_synthetic_data(output_dir, users=20)` returns the manifest after writing it.
 
 ## Generate and run from any working directory
 
@@ -52,19 +52,17 @@ For the optional full-release **input check**, generate with `--users 100` into 
 
 ## Read-only checks and cache selection
 
-`setup_runtime.py` with no preparation flags, or with `--check-only`, performs read-only verification. Missing manifests, input files, environments, packages, tokenizer tables, or requested native public-model resources fail visibly. It does not install packages, download resources, create caches, copy inputs into `data/`, or run pytest. `--check-only` cannot be combined with preparation or artifact-producing tests. `--skip-check` explicitly means runtime readiness has not been asserted. `--inputs DIR --skip-check` verifies the external manifest in place without requiring an installed runtime.
+`setup_runtime.py` with no preparation flags, or with `--check-only`, performs read-only verification. Missing manifests, input files, environments, packages, tokenizer tables, or requested native public-model resources fail visibly. It does not install packages, download resources, create caches or copy inputs into `data/`. `--check-only` cannot be combined with preparation. `--skip-check` explicitly means runtime readiness has not been asserted. `--inputs DIR --skip-check` verifies the external manifest in place without requiring an installed runtime.
 
 Exact core token counts require the local `o200k_base` table with SHA-256 `446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d`, stored under cache key `fb374d419588a4632f3f557e76b4b70aebbca790`. StructMem/LightMem additionally require a verified local `cl100k_base` table. Neither tokenizer table has an approximation or runtime download.
 
 Tokenizer cache precedence is `PERSOSIM_TOKENIZER_CACHE`, `TIKTOKEN_CACHE_DIR`, `DATA_GYM_CACHE_DIR`, then an external home cache (`$XDG_CACHE_HOME/persosim/tokenizer` or `~/.cache/persosim/tokenizer`). Empty values are ignored. `PERSOSIM_MODEL_CACHE` selects the shared native cache; its default is the corresponding external `persosim/models` directory. Preparation passes the adapters' actual `huggingface/hub` directory explicitly to public-model downloads, using the exact revisions in `requirements/model-resources.json`. It records a separate resource manifest in the external model-cache root for read-only inventory/hash checks; it does not record one in the source checkout.
 
-## Tests and native prerequisites
+## Native prerequisites
 
-Root `conftest.py` generates fresh external 20-user inputs before core/integration test imports, including a warm-import harness, and supplies a lazy optional 100-user fixture. Pytest does not depend on source/data or historical runs. Default tests block networking. Local wire tests are visibly skipped unless `--allow-loopback` is supplied; that flag still prohibits external networking. Historical-output checks need an explicit existing external `--historical-output-root`, otherwise they skip visibly.
+Project tests, helpers and CI workflows are not part of this public checkout.
 
-Core tests require an installed core interpreter and the verified local tokenizer tables. They do not need provider credentials. Use `-B`, `-p no:cacheprovider`, and an external `--basetemp` for a clean checkout. `--run-offline-tests` is a separate, explicit setup action, not part of read-only checking.
-
-Real native installation/end-to-end execution is a separate prerequisite, not established by the synthetic adapter-unit tests. Use Linux and Python **3.11**, separate native environments, the unchanged requirements pins, bundled vendor source, and CPU PyTorch **2.5.1** preparation before native dependency installation. Setup validates native interpreter compatibility before installation and never silently upgrades a mismatched existing native environment.
+For native installation/end-to-end execution, use Linux and Python **3.11**, separate native environments, the unchanged requirements pins, bundled vendor source, and CPU PyTorch **2.5.1** preparation before native dependency installation. Setup validates native interpreter compatibility before installation and never silently upgrades a mismatched existing native environment.
 
 ```sh
 python3 -I -B "$CHECKOUT/setup_runtime.py" --native all --install-native --native-python python3.11 --skip-check

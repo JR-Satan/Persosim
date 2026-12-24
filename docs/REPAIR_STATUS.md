@@ -39,5 +39,5 @@ and caches remain external. The five bundled public inputs are the only data
 payloads accepted by the release allowlist. The guard is not a universal PII
 proof; new or modified data still needs independent review.
 
-Current test and native-smoke evidence is recorded in
-[VERIFICATION](VERIFICATION.md).
+Runtime-readiness and release-check commands are documented in
+[VERIFICATION](VERIFICATION.md). The public checkout excludes project tests and CI.

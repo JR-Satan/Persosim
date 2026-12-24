@@ -13,7 +13,6 @@ use A-Mem's separate **Linux/Python 3.11** environment, from the checkout root:
 ```sh
 python3 -B setup_runtime.py --native a_mem --install-native --native-python python3.11 --skip-check
 python3 -B setup_runtime.py --native a_mem --prepare-models --skip-check
-memory_agent/a_mem/.venv/bin/python -B -m pytest -q memory_agent/a_mem/tests
 ```
 
 The bootstrap uses **`requirements/a_mem-linux-lock.txt`**, the retained CPU
@@ -31,9 +30,10 @@ memory_agent/a_mem/.venv/bin/python -B memory_agent/integration/scripts/run_nati
 
 This uses a local scripted server and artificial inputs for installation checks.
 The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. Local wire pytest tests require `--allow-loopback`;
-external networking remains blocked. Live runs need private routing for the native update model in addition
-to tested-agent/simulator/judge routes, never credentials in CLI arguments.
+`--scaling-preflight`. The public checkout does not include the project test
+suite or CI workflows. Live runs need private routing for the native update
+model in addition to tested-agent/simulator/judge routes, never credentials in
+CLI arguments.
 
 Native state is per user/run/system and begins empty for Lifelong. The integration
 serializes/checkpoints notes, retains task provenance and observed-transcript

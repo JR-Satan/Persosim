@@ -8,7 +8,7 @@ Examples (run from any working directory):
     python setup_runtime.py --native all --prepare-models --skip-check
 
 With no preparation flags, this is a read-only check. --check-only never runs
-pip, downloads resources, creates caches, or runs artifact-producing tests.
+pip, downloads resources, or creates caches.
 Installation needs no benchmark data. Inputs and their manifest are verified
 in place, never copied into source/data. Linux/Python 3.11 is the supported
 native preparation profile; core supports Python 3.10 and later. Native venvs
@@ -347,12 +347,12 @@ def install_native(system: str, *, install: bool, base_python: str) -> Path:
         _run([python, "-m", "pip", "install", "-q", "--no-deps", "-e", MEMORY_AGENT / "a_mem" / "vendor" / "A-mem"])
     else:
         _run([python, "-m", "pip", "install", "-q", "-r", REQUIREMENTS / f"{system}.txt"])
-    _run([python, "-m", "pip", "install", "-q", "-e", ROOT, "pytest>=8"])
+    _run([python, "-m", "pip", "install", "-q", "-e", ROOT])
     return python
 
 
 def verify_packages(python: Path, *, system: str | None = None) -> None:
-    expected: dict[str, str | None] = {"openai": None, "httpx": None, "tiktoken": None, "pytest": None}
+    expected: dict[str, str | None] = {"openai": None, "httpx": None, "tiktoken": None}
     lock = (REQUIREMENTS / ("a_mem-linux-lock.txt" if system == "a_mem" else f"{system}.txt")
             if system else REQUIREMENTS / "core-lock.txt")
     for line in lock.read_text(encoding="utf-8-sig").splitlines():
@@ -511,14 +511,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cl100k-tokenizer-file", type=Path, help="Local checksum-verified cl100k_base table, used only with --prepare-tokenizer")
     parser.add_argument("--prepare-models", action="store_true", help="Explicitly prefetch native public models into the adapters' cache")
     parser.add_argument("--no-model-prefetch", action="store_true", help="Compatibility flag; models are never prefetched implicitly")
-    parser.add_argument("--check-only", action="store_true", help="Read-only checks: no pip, downloads, cache creation, or pytest")
+    parser.add_argument("--check-only", action="store_true", help="Read-only checks: no pip, downloads, or cache creation")
     parser.add_argument("--skip-check", action="store_true", help="Preparation/manifest verification only; do not claim runtime readiness")
-    parser.add_argument("--run-offline-tests", action="store_true", help="Explicit artifact-producing pytest run, separate from read-only checks")
     args = parser.parse_args(argv)
     native = list(NATIVE_SYSTEMS) if "all" in args.native else list(dict.fromkeys(args.native))
     preparations = args.install_core or args.install_native or args.prepare_tokenizer or args.prepare_models
-    if args.check_only and (preparations or args.run_offline_tests or args.skip_check):
-        parser.error("--check-only cannot be combined with preparation, tests, or --skip-check")
+    if args.check_only and (preparations or args.skip_check):
+        parser.error("--check-only cannot be combined with preparation or --skip-check")
     if args.tokenizer_file is not None and not args.prepare_tokenizer:
         parser.error("--tokenizer-file requires explicit --prepare-tokenizer")
     if args.cl100k_tokenizer_file is not None and not args.prepare_tokenizer:
@@ -529,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--prepare-models and --no-model-prefetch conflict")
     if sys.version_info < (3, 10):
         parser.error("Python 3.10 or later is required for core setup")
-    checking = not args.skip_check and (args.check_only or (not preparations and not args.run_offline_tests))
+    checking = not args.skip_check and (args.check_only or not preparations)
     stage = "native Python compatibility"
     hints = {
         "native Python compatibility": "Use separate Linux/Python 3.11 native environments; pins are not upgraded.",
@@ -539,7 +538,6 @@ def main(argv: list[str] | None = None) -> int:
         "native packages": "Prepare the selected native environment explicitly with --install-native.",
         "native public models": "Use --native SYSTEM --prepare-models separately; checks never download missing models.",
         "strict offline validation": "Verify the external runtime/evaluator/persona contracts and exact tokenizer prerequisites.",
-        "offline tests": "Prepare test prerequisites first; this optional run creates only external test artifacts.",
     }
     try:
         if args.install_native:
@@ -549,24 +547,24 @@ def main(argv: list[str] | None = None) -> int:
                 validate_native_python(_python(MEMORY_AGENT / system / ".venv"))
         stage = "external inputs"
         data_dir = None
-        if args.inputs is not None or args.input_manifest is not None or checking or args.run_offline_tests:
+        if args.inputs is not None or args.input_manifest is not None or checking:
             data_dir = verify_inputs(args.inputs, args.input_manifest, full_release=args.full_release)
         stage = "core packages"
         python = None
-        if args.install_core or checking or args.run_offline_tests:
+        if args.install_core or checking:
             python = install_core(install=args.install_core, env_dir=args.core_venv.expanduser().resolve())
             verify_packages(python)
         stage = "tokenizer resource"
         if args.prepare_tokenizer:
             prepare_tokenizer(args.tokenizer_file, args.cl100k_tokenizer_file)
-        elif checking or args.run_offline_tests:
+        elif checking:
             verify_tokenizer()
         stage = "native packages"
         for system in native:
             native_python = install_native(system, install=args.install_native, base_python=args.native_python)
             verify_packages(native_python, system=system)
             stage = "tokenizer resource"
-            if system in CL100K_NATIVE_SYSTEMS and (checking or args.run_offline_tests):
+            if system in CL100K_NATIVE_SYSTEMS and checking:
                 verify_cl100k_tokenizer(native_python)
             stage = "native public models"
             if args.prepare_models:
@@ -579,11 +577,6 @@ def main(argv: list[str] | None = None) -> int:
             assert python is not None and data_dir is not None
             offline_check(python, native=native, data_dir=data_dir, full_release=args.full_release)
             _log("read-only runtime checks passed; scripted rates are installation checks only")
-        if args.run_offline_tests:
-            stage = "offline tests"
-            assert python is not None and data_dir is not None
-            with tempfile.TemporaryDirectory(prefix="persosim-setup-tests.") as temporary:
-                _run([python, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", Path(temporary) / "pytest"], env=_env(data_dir))
         if not checking:
             _log("requested preparation/verification finished; runtime readiness was not asserted")
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:

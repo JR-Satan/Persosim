@@ -1,7 +1,7 @@
 # Reviewed source-checkout payload; never recurse over the repository root.
 include README.md LICENSE CITATION.cff pyproject.toml MANIFEST.in
-include requirements-runtime.txt setup_runtime.py conftest.py synthetic_test_helpers.py
-include .gitignore .gitattributes .env.example
+include requirements-runtime.txt setup_runtime.py
+include .env.example
 include data/README.md data/input-manifest.json
 include data/20user_lifeline.json data/20user_eval.json
 include data/100user_lifeline.json data/100user_eval.json
@@ -9,7 +9,6 @@ include data/persona_instances_5x20.jsonl
 include configs/llm/api.example.md
 include examples/generate_synthetic_data.py
 include examples/synthetic/README.md
-include .github/workflows/ci.yml
 include docs/EVAL_RUNTIME.md docs/scaling_peer_memory_contract.md
 include docs/THIRD_PARTY.md docs/CLEAN_VERSION.md docs/RELEASE_CHECKLIST.md
 include docs/VERIFICATION.md
@@ -17,9 +16,8 @@ include docs/REPAIR_STATUS.md
 include docs/DATA_SCHEMA.md docs/DATA_LICENSE.md docs/REPRODUCIBILITY.md
 include docs/licenses/tiktoken-LICENSE.txt
 
-# Current core, curated pure tests, and retained general entry points.
+# Current evaluation core and retained runtime entry points.
 include src/personsim_eval/*.py
-include tests/*.py
 include scripts/__init__.py scripts/_bootstrap.py scripts/check_release.py
 include scripts/export_release.py
 include scripts/validate_aggregate_runtime.py scripts/preflight_aggregate_runner.py
@@ -41,11 +39,10 @@ include requirements/core-lock.txt requirements/model-resources.json
 include memory_agent/integration/*.py
 include memory_agent/integration/adapters/*.py
 include memory_agent/integration/scripts/*.py
-include memory_agent/integration/tests/*.py
-include memory_agent/mem0/README.md memory_agent/mem0/tests/*.py
-include memory_agent/a_mem/README.md memory_agent/a_mem/tests/*.py
-include memory_agent/structmem/README.md memory_agent/structmem/tests/*.py
-include memory_agent/lightmem/README.md memory_agent/lightmem/tests/*.py
+include memory_agent/mem0/README.md
+include memory_agent/a_mem/README.md
+include memory_agent/structmem/README.md
+include memory_agent/lightmem/README.md
 
 # Preserve each vendor's own source metadata and license without relabeling it.
 include memory_agent/a_mem/vendor/A-mem/LICENSE

@@ -4,7 +4,7 @@ PersoSim evaluates personalized assistants through **on-policy Lifelong**
 interaction and **Scaling K=2** with experience from other users. This is the
 **1.0.0 clean source checkout**: current core runners, four native memory
 integrations, reviewed vendor source, five public MIT-licensed input files,
-dependency pins, and synthetic contract tests. Citation metadata remains
+dependency pins, and reproducible runtime entry points. Citation metadata remains
 anonymous for double-blind review.
 
 The supported artifact is a **source checkout plus an editable installation**.
@@ -31,6 +31,38 @@ raw model conversations, downloaded models, virtual environments, and caches
 are not shipped. Artificial smoke-test outputs are scripted contract checks,
 not model-quality measurements. Vendor components and model resources retain
 their own licenses.
+
+## Directory structure
+
+```text
+Persosim/
+├── README.md                  Overview, API configuration and quick start
+├── pyproject.toml             Core package metadata and runtime dependencies
+├── requirements-runtime.txt   Shared runtime installation requirements
+├── setup_runtime.py           Core/native setup, resources and input checks
+├── src/personsim_eval/        Lifelong runner, post-hoc judging and Scaling
+├── scripts/                   Campaign, filtering, preflight and export entry points
+├── memory_agent/
+│   ├── integration/           Four native adapters, dual writes, pools and runners
+│   ├── mem0/                  Mem0 integration notes; package installed separately
+│   ├── a_mem/vendor/A-mem/    Retained A-Mem source and license
+│   ├── structmem/vendor/      StructMem backend source and license
+│   └── lightmem/vendor/       LightMem backend source and license
+├── configs/llm/               Secret-free API configuration template
+├── data/                      Five benchmark payloads and their integrity manifest
+├── requirements/              Core/native dependency pins and local-model metadata
+├── docs/                      Runtime protocol, data schema and release guidance
+├── examples/                  Optional artificial input generator
+├── MANIFEST.in                Reviewed source-release allowlist
+├── .env.example               Secret-free location/environment template
+├── LICENSE                    Project MIT license
+└── CITATION.cff               Anonymous citation metadata
+```
+
+Project tests, test helpers, CI workflows, private API files and actual run
+outputs are not distributed. Native environments, tokenizers and downloaded
+models are prepared separately; place caches and run products outside the
+checkout.
 
 ## Current experiment
 
@@ -132,16 +164,15 @@ export PERSOSIM_MODEL_CACHE="$WORK/models"
 python3 -B setup_runtime.py --install-core --skip-check
 python3 -B setup_runtime.py --prepare-tokenizer
 python3 -B setup_runtime.py --check-only --inputs "$PERSOSIM_DATA_DIR"
-.venv/bin/python -B -m pytest -q
 .venv/bin/python -B scripts/run_offline_chain.py --output-root "$PERSOSIM_OUTPUT_ROOT/core-chain"
 ```
 
 For an existing environment, use
 `python -m pip install -r requirements/core-lock.txt -e .` for the pinned core
-profile. `python -m pip install -e '.[test]'` is the broader lower-bound install.
-`setup_runtime.py --check-only` performs no pip, downloads, cache creation, or
-pytest. `--core-venv` selects another prepared environment;
-`--run-offline-tests` is a separate artifact-producing step.
+profile. `python -m pip install -e .` uses the broader lower-bound runtime
+requirements. `setup_runtime.py --check-only` performs no pip, downloads or
+cache creation. `--core-venv` selects another prepared environment. The public
+runtime does not install or require our project test suite.
 
 Tokenizer preparation provisions both public tables:
 
@@ -154,9 +185,9 @@ On restricted networks, supply them explicitly:
 python3 -B setup_runtime.py --prepare-tokenizer --tokenizer-file /external/o200k_base.tiktoken --cl100k-tokenizer-file /external/cl100k_base.tiktoken
 ```
 
-Default pytest uses fresh external synthetic fixtures and blocks networking.
-Optional wire tests require `--allow-loopback`. Native tests require separate
-pinned interpreters and prepared resources; see [EVAL_RUNTIME](docs/EVAL_RUNTIME.md).
+The optional offline pipeline uses scripted responses and no provider key;
+its scores verify runtime wiring, not model quality. Native runtime environments
+and resource preparation are documented in [EVAL_RUNTIME](docs/EVAL_RUNTIME.md).
 Public model revisions and required files are fixed in
 `requirements/model-resources.json`.
 
@@ -200,7 +231,7 @@ Additional references:
 
 ## Release and citation
 
-Run the full-directory guard after all tests, then export to a new external file:
+Run the full-directory guard before sharing code, then export to a new external file:
 
 ```sh
 python3 -I -B scripts/check_release.py

@@ -14,10 +14,9 @@ working tree is not a guarantee that an existing Git history is secret-free.
    `.env.example` or API example templates with real credentials.
 2. Review new fixtures manually. A small file, a public-looking identifier, or a
    redacted API key does not make a conversation or dataset anonymous.
-3. Run the offline guard regressions, then the full-directory guard:
+3. Run the full-directory guard:
 
    ```sh
-   python3 -I -B tests/test_release_guard.py
    python3 -I -B scripts/check_release.py
    ```
 
@@ -33,13 +32,12 @@ working tree is not a guarantee that an existing Git history is secret-free.
    the reported name does not make it releasable. Only the checkout's root `.git`
    metadata is excluded from this source-file scan. Nested `.git` directories
    are rejected, and no `.git` path may enter an exported payload.
-4. Inspect the actual file list. The ignore file is a convenience, not a security
-   boundary: an ignored private file is still present when an entire folder is
-   zipped or copied. Do not share the original working directory wholesale.
-5. Re-run the offline tests after changing code or examples. Build artifacts,
-   caches, and test outputs must go to fresh temporary directories outside the
-   source release. After **all** tests and other checks finish, run the final
-   full-directory scan again; do not package a tree scanned only before tests:
+4. Inspect the actual file list and the reviewed allowlist. This public snapshot
+   does not include an ignore file; never stage private configuration or run
+   products indiscriminately. Do not share the original working directory wholesale.
+5. Keep build artifacts, caches and runtime outputs in fresh directories outside
+   the source release. After any installation or runtime checks, run the final
+   full-directory scan again; do not package a tree scanned only beforehand:
 
    ```sh
    python3 -I -B scripts/check_release.py
@@ -48,7 +46,6 @@ working tree is not a guarantee that an existing Git history is secret-free.
 6. Export only the reviewed `MANIFEST.in` payload to a **new external file**:
 
    ```sh
-   python3 -I -B tests/test_export_release.py
    python3 -I -B scripts/check_release.py
    python3 -I -B scripts/export_release.py --output /external/persosim-clean-source.tar.gz
    ```
@@ -79,8 +76,8 @@ working tree is not a guarantee that an existing Git history is secret-free.
   does not hide an unsafe staged version from this check. Index size/content
   reads ignore Git replacement refs, and unresolved index conflicts fail closed.
   Unstaged local edits are not part of the index scan, so use the full-directory
-  scan as well when sharing a folder. Run tests before the final scans, and
-  repeat both scans if files or the index change afterward. The index check
+  scan as well when sharing a folder. Repeat both scans if files or the index
+  change afterward. The index check
   intentionally fails for an empty, unstaged Git repository. Use the default
   directory scan for a fresh clean tree.
 - Check the staged diff and the upstream repository's existing history separately.

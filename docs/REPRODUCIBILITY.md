@@ -80,13 +80,10 @@ source user. Changing any of these values requires a new protocol/root.
 
 ## Checks and verification limits
 
-CI has a core regression job using the pinned profile and explicit public
-resource preparation; it needs no provider credentials. Default test collection
-includes synthetic core/integration contracts and the complete artificial chain.
-Heavyweight native backend tests and loopback smoke are separate opt-in layers.
-
-For local checks, use a prepared core interpreter, external verified tokenizer
-cache, and `python -B -m pytest -q`. `--check-only` does not install or download.
+The public checkout does not include project tests or GitHub CI workflows.
+For runtime readiness, use a prepared core interpreter, external verified
+tokenizer cache and `setup_runtime.py --check-only`. The optional scripted
+`run_offline_chain.py` verifies the stage wiring without provider calls.
 Native execution additionally needs its authorized private routes and local
 resources. Raw outputs remain external and private. A successful process exit
 without the required completion artifact does not establish completion.

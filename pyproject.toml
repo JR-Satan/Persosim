@@ -15,24 +15,9 @@ dependencies = [
     "tiktoken>=0.7",
 ]
 
-[project.optional-dependencies]
-test = ["pytest>=8"]
-
 [tool.setuptools.packages.find]
 # personsim_eval: data loading, runners, Scaling, campaigns (src/)
 # integration:    native memory-system adapters and runners (memory_agent/)
 where = ["src", "memory_agent"]
 include = ["personsim_eval*", "integration*"]
 exclude = ["integration.tests*"]
-
-[tool.pytest.ini_options]
-addopts = "--import-mode=importlib -p no:cacheprovider"
-# Core and adapter-contract tests use synthetic inputs. Heavyweight native
-# environments are selected explicitly; a checkout is required for them.
-testpaths = ["tests", "memory_agent/integration/tests"]
-markers = [
-    "loopback: optional local HTTP smoke; requires --allow-loopback",
-    "native: optional smoke in a system-specific native environment",
-    "historical: legacy protocol or operational tests, not the current default suite",
-]
-norecursedirs = [".git", ".venv*", "outputs", "vendor", "__pycache__"]
