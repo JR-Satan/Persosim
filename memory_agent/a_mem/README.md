@@ -19,21 +19,13 @@ The bootstrap uses **`requirements/a_mem-linux-lock.txt`**, the retained CPU
 Torch pin, and local vendor installation **without dependency resolution**.
 Do not substitute `requirements/a_mem.txt`: it is a legacy remote-install recipe,
 not the current lock. Package/model/tokenizer preparation can access download
-services; offline contract tests make no live provider calls. Prefetch MiniLM
-before using hub-offline mode; no model weights or environment are shipped here.
+services without calling a live provider. Prefetch MiniLM before using
+hub-offline mode; no model weights or environment are shipped here.
 
-Optional loopback-only lifecycle smoke after preparation:
-
-```sh
-memory_agent/a_mem/.venv/bin/python -B memory_agent/integration/scripts/run_native_offline_chain.py --system a_mem --users 3 --tasks 6 --peer-k 1 --port 0 --output-root "$PERSOSIM_NATIVE_OUTPUT_ROOT/artificial-a-mem"
-```
-
-This uses a local scripted server and artificial inputs for installation checks.
-The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. The public checkout does not include the project test
-suite or CI workflows. Live runs need private routing for the native update
-model in addition to tested-agent/simulator/judge routes, never credentials in
-CLI arguments.
+Formal K=2 requires a validated `--scaling-preflight`. The public checkout does
+not include project tests, offline helpers or CI workflows. Live runs need
+private routing for the native update model in addition to
+tested-agent/simulator/judge routes, never credentials in CLI arguments.
 
 Native state is per user/run/system and begins empty for Lifelong. The integration
 serializes/checkpoints notes, retains task provenance and observed-transcript

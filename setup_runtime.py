@@ -3,7 +3,7 @@
 Examples (run from any working directory):
     python setup_runtime.py --install-core --skip-check
     python setup_runtime.py --prepare-tokenizer --tokenizer-file /external/o200k_base.tiktoken --cl100k-tokenizer-file /external/cl100k_base.tiktoken
-    python setup_runtime.py --check-only --inputs /external/synthetic-inputs
+    python setup_runtime.py --check-only --inputs /external/inputs
     python setup_runtime.py --native all --install-native --native-python python3.11 --skip-check
     python setup_runtime.py --native all --prepare-models --skip-check
 
@@ -125,8 +125,7 @@ def verify_inputs(
     elif source == ROOT or source.is_relative_to(ROOT):
         raise ValueError("custom inputs must be external; only the reviewed bundled data/ release is allowed in-source")
     if manifest_path is None:
-        synthetic = source / "synthetic-manifest.json"
-        manifest_path = synthetic if synthetic.is_file() else source / "input-manifest.json"
+        manifest_path = source / "input-manifest.json"
     manifest = json.loads(manifest_path.expanduser().resolve().read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict) or not manifest["files"]:
         raise ValueError("input manifest requires a non-empty files mapping")
@@ -499,7 +498,7 @@ def offline_check(python: Path, *, native: list[str], data_dir: Path, full_relea
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--inputs", type=Path, help="Bundled or external input directory; verified in place, never copied")
-    parser.add_argument("--input-manifest", type=Path, help="Explicit size/SHA-256 manifest (otherwise external synthetic/input-manifest.json)")
+    parser.add_argument("--input-manifest", type=Path, help="Explicit size/SHA-256 manifest (otherwise input-manifest.json)")
     parser.add_argument("--full-release", action="store_true", help="Explicitly require and validate the optional 100-user pair too")
     parser.add_argument("--core-venv", type=Path, default=CORE_VENV)
     parser.add_argument("--install-core", action="store_true", help="Explicit package/venv preparation; requires no data")
@@ -532,7 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     stage = "native Python compatibility"
     hints = {
         "native Python compatibility": "Use separate Linux/Python 3.11 native environments; pins are not upgraded.",
-        "external inputs": "Generate external synthetic inputs or supply --inputs and a complete size/SHA-256 manifest.",
+        "external inputs": "Supply --inputs with a complete input-manifest.json or explicit size/SHA-256 manifest.",
         "core packages": "Prepare packages explicitly with --install-core or select an existing --core-venv.",
         "tokenizer resource": "Use --prepare-tokenizer separately; core checks require o200k_base, while StructMem/LightMem also require cl100k_base; checks never create a cache or download a missing table.",
         "native packages": "Prepare the selected native environment explicitly with --install-native.",

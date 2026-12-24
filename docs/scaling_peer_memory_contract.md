@@ -17,9 +17,8 @@ is an implementation contract, not a result report.
    evaluator returned **`pass=true`**. Unknown/structurally invalid judgments do
    not qualify. Failures still belong to the source user's own on-policy
    Lifelong history; that is distinct from peer eligibility.
-3. Core `scripts/filter_scaling_source.py` defaults to `--filter evaluator-pass`;
-   legacy `build_evaluator_pass_scaling_source.py` uses the same qualified-source
-   contract. Native `freeze_population.py` snapshots the complete native shards
+3. Core `scripts/filter_scaling_source.py` defaults to `--filter evaluator-pass`.
+   Native `freeze_population.py` snapshots the complete native shards
    without re-ingestion; `build_qualified_population_pool.py` creates a
    **separate immutable provenance allowlist**. It does not delete/rewrite
    ineligible memories in the frozen source store.

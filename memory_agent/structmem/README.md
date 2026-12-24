@@ -20,20 +20,13 @@ Use `requirements/structmem.txt` and the bootstrap's retained CPU Torch pin,
 not the vendor project's unrelated installation defaults. Native preparation
 checks Linux/Python 3.11 compatibility without upgrading pins. Explicit
 package/tokenizer/MiniLM/LLMLingua downloads are preparation, not live
-model-provider calls. Prefetch before enabling hub
-offline mode; missing resources must remain explicit.
+model-provider calls. Prefetch before enabling hub offline mode; missing
+resources must remain explicit.
 
-Optional loopback-only native lifecycle smoke:
-
-```sh
-memory_agent/structmem/.venv/bin/python -B memory_agent/integration/scripts/run_native_offline_chain.py --system structmem --users 3 --tasks 6 --peer-k 1 --port 0 --output-root "$PERSOSIM_NATIVE_OUTPUT_ROOT/artificial-structmem"
-```
-
-It uses artificial inputs and a local scripted server for installation checks.
-The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. The public checkout does not include project tests or
-CI workflows. Keep live native-update routing private and separate from
-tested-agent/evaluator credentials.
+Formal K=2 requires a validated `--scaling-preflight`. The public checkout does
+not include project tests, offline helpers or CI workflows. Keep live
+native-update routing private and separate from tested-agent/evaluator
+credentials.
 
 Local integration repairs include extraction-coverage checks, deterministic
 missing-timestamp **metadata** repair (not memory text/vector replacement),

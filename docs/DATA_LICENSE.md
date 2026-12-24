@@ -18,16 +18,6 @@ the MIT license. No download URL or dataset version is required for the bundled
 project-published files. Runtime setup uses the manifest to check input bytes;
 it does not execute the input files.
 
-## Separate synthetic fixtures
-
-`examples/generate_synthetic_data.py` constructs examples from fictitious
-constants using only the Python standard library. It does not read the included
-benchmark. The generator and project-authored worked examples in
-[DATA_SCHEMA](DATA_SCHEMA.md) are artificial test material, not benchmark
-records, and must not be used to report model quality. Generated fixtures carry
-a separate `synthetic-manifest.json`; their provenance remains distinct even
-though the generator itself accompanies the MIT-licensed source.
-
 ## External inputs and runs
 
 External input copies, downloaded resources, private datasets, evaluation

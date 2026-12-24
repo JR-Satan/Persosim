@@ -2,10 +2,9 @@
 
 This guide describes the retained **current** protocol. `K` is the number of
 distinct non-target peer users visible to a Scaling target; the main condition
-is **K=2**. Smoke checks use fictitious inputs and scripted responses, not model
-quality measurements. The five bundled public input files are MIT licensed.
-Live runs use those files or separately authorized custom inputs and privately
-supplied routes. No credentials or private endpoint values belong in commands,
+is **K=2**. The five bundled public input files are MIT licensed. Live runs use
+those files or separately authorized custom inputs and privately supplied
+routes. No credentials or private endpoint values belong in commands,
 screenshots, released artifacts, or error summaries.
 
 ## Prepare a source checkout
@@ -46,8 +45,8 @@ Bootstrap options retained for controlled setup:
   [--cl100k-tokenizer-file FILE]`: explicitly provision both public tokenizer
   tables; supplied local files must pass checksum validation.
 - `--native SYSTEM --prepare-models`: explicitly prefetch native public models.
-- `--inputs DIR`: verify authorized or generator-created inputs **in place**;
-  `--input-manifest FILE` supplies an explicit size/SHA-256 manifest.
+- `--inputs DIR`: verify the bundled inputs or authorized external inputs
+  **in place**; `--input-manifest FILE` supplies an explicit size/SHA-256 manifest.
 - `--full-release`: explicitly require/validate the optional 100-user pair too.
 - `--check-only`: read-only package/input/tokenizer/model/contract checks, with
   **no pip, downloads or cache creation**. Incompatible preparation flags are
@@ -74,27 +73,10 @@ prepared interpreter. It can fail on incompatible native dependencies even when
 file hashes match. Neither check runs the complete native conversation pipeline
 or contacts a live model provider. See [REPRODUCIBILITY](REPRODUCIBILITY.md).
 
-## Optional offline runtime
-
-The stdlib-only generator writes into a new/empty external directory:
-
-```sh
-python3 -B examples/generate_synthetic_data.py --output-dir "$PERSOSIM_DATA_DIR" --users 20
-```
-
-`--users 100` additionally produces the 100-user contract pair. The generator
-constructs fictitious records and a separate synthetic provenance manifest; it
-does not read released records, API files, caches, or prior runs.
-
-```sh
-.venv/bin/python -B scripts/run_offline_chain.py --output-root "$PERSOSIM_OUTPUT_ROOT/artificial-chain"
-```
-
-This entry point runs the same Lifelong/Scaling stages with scripted responses
-and requires no provider key. It is optional runtime verification, not a unit
-test suite or a model-quality experiment. Missing tokenizer/dependency/model
-resources are reported rather than silently substituted. Historical artifacts
-are not discovered automatically.
+The scripted `--offline` flags retained by the formal core campaign,
+post-hoc, and workspace/preflight entry points are alternatives to live model
+calls. They do not change the data contract or replace a formal experiment.
+Do not mix offline and live modes in one output root.
 
 ## Staged core reproduction
 
@@ -159,14 +141,10 @@ must be repaired from its authorized original source; `--force` does not bypass
 input validation. Native qualification consumes the latest current verdict,
 including unresolved final attempts, rather than selecting an older passing row.
 
-`prepare_scaling_k_experiment.py` retains the exploratory five-family/K sweep.
-Its default preflight output and the workspace initializer's default input are
-both beneath **`PERSOSIM_OUTPUT_ROOT/scaling-preflight/`**, not `configs/scaling/`.
-They retain their filename and CLI overrides. The initializer and Scaling
-campaign retain the same default experiment root. The audit script retains a
-different exploratory default root, so pass `--experiment-root` explicitly, as
-above. `run_offline_chain.py` uses explicit paths under its supplied output root;
-its `scaling_preflight/` subdirectory is an override, not the producer's default.
+The initializer requires the explicit `--preflight` file produced by
+`prepare_population_k2_scaling.py`, and the audit script should receive the
+same `--experiment-root`. Keep the intermediate sources and output roots
+distinct; do not reuse an existing protocol/root after a configuration change.
 
 ## Frozen settings and evidence
 
@@ -264,8 +242,7 @@ also require the real `--scaling-preflight` and `--pool-manifest` files; they
 revalidate the preflight document, qualified pool, complete model/route map,
 and run identity rather than trusting the hash string recorded in
 `run_config.json`. The multi-system summarizer takes one `SYSTEM=/path` pair for
-each option. K=1 is only for small non-formal smoke chains.
-
+each option. 
 All users run their full 50-task Lifelong/Scaling sequence by default. Do not
 change native role defaults, vote policy, or completion caps between these stages.
 For scheduling instead of a shell loop, retained native campaign/supervisor

@@ -27,10 +27,9 @@ for runtime input checks. No external URL or mutable branch is required to use
 the bundled files.
 
 Private API configuration, provider responses, historical runs, native stores,
-raw model conversations, downloaded models, virtual environments, and caches
-are not shipped. Artificial smoke-test outputs are scripted contract checks,
-not model-quality measurements. Vendor components and model resources retain
-their own licenses.
+raw model conversations, downloaded models, virtual environments, caches and
+development-only checking scripts are not shipped. Vendor components and model
+resources retain their own licenses.
 
 ## Directory structure
 
@@ -52,16 +51,14 @@ Persosim/
 ├── data/                      Five benchmark payloads and their integrity manifest
 ├── requirements/              Core/native dependency pins and local-model metadata
 ├── docs/                      Runtime protocol, data schema and dependency notices
-├── examples/                  Optional artificial input generator
 ├── .env.example               Secret-free location/environment template
 ├── LICENSE                    Project MIT license
 └── CITATION.cff               Anonymous citation metadata
 ```
 
-Project tests, test helpers, CI workflows, private API files and actual run
-outputs are not distributed. Native environments, tokenizers and downloaded
-models are prepared separately; place caches and run products outside the
-checkout.
+Project tests, helpers, CI workflows, private API files and actual run outputs
+are not distributed. Native environments, tokenizers and downloaded models are
+prepared separately; place caches and run products outside the checkout.
 
 ## Current experiment
 
@@ -92,8 +89,7 @@ data bindings, source filters, and source-pool hashes must stay frozen on resume
 ## Locations and private configuration
 
 Bundled inputs are used by default. Custom authorized inputs remain external;
-generated artificial inputs must also stay outside the checkout. Outputs,
-private configuration, and caches use independent locations:
+outputs, private configuration, and caches use independent locations:
 
 | Environment variable | Location |
 | --- | --- |
@@ -156,7 +152,6 @@ export PERSOSIM_MODEL_CACHE="$WORK/models"
 python3 -B setup_runtime.py --install-core --skip-check
 python3 -B setup_runtime.py --prepare-tokenizer
 python3 -B setup_runtime.py --check-only --inputs "$PERSOSIM_DATA_DIR"
-.venv/bin/python -B scripts/run_offline_chain.py --output-root "$PERSOSIM_OUTPUT_ROOT/core-chain"
 ```
 
 For an existing environment, use
@@ -177,19 +172,9 @@ On restricted networks, supply them explicitly:
 python3 -B setup_runtime.py --prepare-tokenizer --tokenizer-file /external/o200k_base.tiktoken --cl100k-tokenizer-file /external/cl100k_base.tiktoken
 ```
 
-The optional offline pipeline uses scripted responses and no provider key;
-its scores verify runtime wiring, not model quality. Native runtime environments
-and resource preparation are documented in [EVAL_RUNTIME](docs/EVAL_RUNTIME.md).
-Public model revisions and required files are fixed in
-`requirements/model-resources.json`.
-
-To generate separate artificial inputs instead of using the bundled data:
-
-```sh
-export PERSOSIM_DATA_DIR="$WORK/artificial-inputs"
-python3 -B examples/generate_synthetic_data.py --output-dir "$PERSOSIM_DATA_DIR"
-python3 -B setup_runtime.py --check-only --inputs "$PERSOSIM_DATA_DIR"
-```
+Native runtime environments and resource preparation are documented in
+[EVAL_RUNTIME](docs/EVAL_RUNTIME.md). Public model revisions and required files
+are fixed in `requirements/model-resources.json`.
 
 ## Staged execution
 
@@ -204,9 +189,8 @@ Use the staged commands in [EVAL_RUNTIME](docs/EVAL_RUNTIME.md):
 Formal native K=2 construction requires a valid preflight and rejects pool,
 model, route, evaluation, target, or hash drift before opening a backend.
 Post-hoc judging and native summaries revalidate the actual frozen preflight
-and qualified pool rather than trusting metadata hashes. K=1 is reserved for
-small non-formal smoke chains. A successful interaction phase alone never
-establishes final completion.
+and qualified pool rather than trusting metadata hashes. A successful
+interaction phase alone never establishes final completion.
 
 Additional references:
 

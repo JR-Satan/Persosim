@@ -14,21 +14,12 @@ python3 -B setup_runtime.py --native mem0 --install-native --native-python pytho
 ```
 
 `requirements/mem0.txt` is the active native pin set. Preparation may download
-packages/the public tokenizer; no live model provider is needed for offline
-tests. Real Mem0 embedding/update calls need a privately configured memory route,
-which is separate from the tested-agent and evaluator routes. Do not place keys
-or real endpoint values in commands or published artifacts.
-
-Optional loopback-only native lifecycle smoke, after resources are prepared:
-
-```sh
-memory_agent/mem0/.venv/bin/python -B memory_agent/integration/scripts/run_native_offline_chain.py --system mem0 --users 3 --tasks 6 --peer-k 1 --port 0 --output-root "$PERSOSIM_NATIVE_OUTPUT_ROOT/artificial-mem0"
-```
-
-This starts a local scripted server, not a live provider. Its inputs and outcomes
-are artificial installation checks. The smoke uses K=1; formal K=2 additionally
+packages/the public tokenizer without calling a live model provider. Real Mem0
+embedding/update calls need a privately configured memory route, which is
+separate from the tested-agent and evaluator routes. Do not place keys or real
+endpoint values in commands or published artifacts. Formal K=2 additionally
 requires a validated `--scaling-preflight`. The public checkout does not include
-the project test suite or CI workflows.
+project tests, offline helpers or CI workflows.
 
 Each Lifelong user starts empty and writes only actual earlier interactions.
 The local adapter checks task/user/run identity and rejects zero-memory writes;

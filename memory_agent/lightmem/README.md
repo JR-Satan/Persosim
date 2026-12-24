@@ -19,21 +19,15 @@ python3 -B setup_runtime.py --native lightmem --prepare-models --skip-check
 `requirements/lightmem.txt` plus the retained bootstrap CPU Torch pin are the
 supported native dependencies. Native preparation checks Linux/Python 3.11
 compatibility without upgrading pins. Explicit package/tokenizer/MiniLM/LLMLingua
-downloads are separate from live provider calls. Prefetch model resources before hub-offline mode; the clean source does
-not ship weights/caches or silently replace missing resources.
+downloads are separate from live provider calls. Prefetch model resources before
+hub-offline mode; the clean source does not ship weights/caches or silently
+replace missing resources.
 
-Optional loopback-only lifecycle smoke after preparation:
-
-```sh
-memory_agent/lightmem/.venv/bin/python -B memory_agent/integration/scripts/run_native_offline_chain.py --system lightmem --users 3 --tasks 6 --peer-k 1 --port 0 --output-root "$PERSOSIM_NATIVE_OUTPUT_ROOT/artificial-lightmem"
-```
-
-The local scripted server and artificial inputs test installation plumbing.
-The smoke uses K=1; formal K=2 additionally requires a validated
-`--scaling-preflight`. The public checkout does not include project tests or
-CI workflows. Live runs require a private native update route in addition to
-the tested-agent/simulator/evaluator routes; do not publish keys or private
-endpoint values.
+Formal K=2 requires a validated `--scaling-preflight`. The public checkout does
+not include project tests, offline helpers or CI workflows. Live runs require a
+private native update route in addition to the
+tested-agent/simulator/evaluator routes; do not publish keys or private endpoint
+values.
 
 The local integration checks extraction coverage, retains observed interaction
 provenance/checkpoints, and suppresses content-producing native logs. The reserved

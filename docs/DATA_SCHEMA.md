@@ -8,15 +8,15 @@ before supplying an external benchmark release.
 
 The walkthrough organization follows the field-oriented documentation of
 [LoCoMo (ACL 2024)](https://github.com/snap-research/locomo). The fields here come
-from PersoSim's loader and the examples from its own artificial generator.
+from PersoSim's loader and the examples below illustrate its own artificial
+field schema.
 
 ## Files and populations
 
 The checkout includes five MIT-licensed public input files under `data/`.
-`data/input-manifest.json` records their byte counts and SHA-256 hashes; the
-release guard independently enforces that exact allowlist. The fictitious
-examples below and the separately generated synthetic fixtures are not copied
-from those benchmark payloads.
+`data/input-manifest.json` records their byte counts and SHA-256 hashes.
+The fictitious field examples below are documentation snippets, not additional
+benchmark payloads.
 
 | File | Format | Purpose |
 | --- | --- | --- |
@@ -24,7 +24,6 @@ from those benchmark payloads.
 | `20user_eval.json` | JSON object with `lifelines` | Evaluator requirements, checks, dependency references and fact authority |
 | `100user_lifeline.json`, `100user_eval.json` | Same contract | Included 100-user release; explicitly selected |
 | `persona_instances_5x20.jsonl` | One persona object per line | Persona descriptions consumed by the user simulator |
-| `synthetic-manifest.json` | JSON object | Artificial origin, population, byte lengths and file SHA-256; generated separately outside the checkout |
 | `input-manifest.json` | JSON object | Bundled public-file license, byte counts and SHA-256 hashes |
 
 `20user` requires exactly **20 users and 50 ordered tasks per user**. The K=2
@@ -73,7 +72,7 @@ agent is given its projected request/attachment and admissible retrieved history
 An evaluator lifeline has `persona_id`, `state_authority`, `global_rubric_ids`,
 `tasks`, and optional matching `semantic_revision`. Its users and tasks must
 match runtime identities and order exactly. `global_rubric_ids` is a list of
-nonempty registered rubric identifiers; the synthetic generator uses
+nonempty registered rubric identifiers; the bundled data and examples use
 `unsupported_decision_relevant_cold_datum_v1`. This rubric is interpreted by the
 runner rather than embedded into tested-agent memory.
 
@@ -146,9 +145,8 @@ Keep that release outside the code checkout.
 
 ## Fictitious worked fragment
 
-This runtime task is a fragment for reading the fields, not a one-task substitute
-for the required complete population. It matches the artificial generator's
-`cap_001/task_001`:
+This runtime task is a documentation snippet for reading the fields, not a
+one-task substitute for the required complete population:
 
 ```json
 {
@@ -219,9 +217,9 @@ looks like this:
 }
 ```
 
-These four code blocks are checked against the generator. They show record
-contents for reading the contract; a runtime/evaluator file still needs its full
-`lifelines` container, user inventory, state facts and 50-task sequence.
+These code blocks show record contents for reading the contract; a
+runtime/evaluator file still needs its full `lifelines` container, user
+inventory, state facts and 50-task sequence.
 
 ## Frozen artifacts and judgments
 
@@ -256,22 +254,19 @@ the evaluator object using `AggregateLifelineRunner._json_sha256`: UTF-8 JSON,
 that exact procedure; the SHA-256 of a pretty-printed JSON file is a different
 binding. A valid hash also needs matching run/persona/task identity and transcript.
 
-## Generate, validate and evaluate
+## Validate and run
 
-From a prepared checkout, use a new external workspace:
+From a prepared checkout, use the bundled inputs or an external authorized
+input directory. Validate the runtime contract before a live run:
 
 ```sh
-WORK=$(mktemp -d)
-export PERSOSIM_DATA_DIR="$WORK/inputs"
+export PERSOSIM_DATA_DIR="$PWD/data"
 export PERSOSIM_OUTPUT_ROOT="$WORK/outputs"
-python3 -I -B examples/generate_synthetic_data.py --output-dir "$PERSOSIM_DATA_DIR" --users 20
 .venv/bin/python -B scripts/validate_aggregate_runtime.py --dataset 20user
 .venv/bin/python -B scripts/preflight_all_lifelines.py
-.venv/bin/python -B scripts/run_offline_chain.py --data-dir "$PERSOSIM_DATA_DIR" --output-root "$PERSOSIM_OUTPUT_ROOT/chain"
 ```
 
-The complete chain separately runs interaction, post-hoc evaluation,
-`filter_scaling_source.py`, K=2 Scaling and strict final aggregation. Its
-scripted rates are installation evidence only. `--users 100` also writes the
-optional artificial population. See [EVAL_RUNTIME](EVAL_RUNTIME.md) for
-preparation, live commands, and resource requirements.
+The full sequence runs interaction, post-hoc evaluation,
+`filter_scaling_source.py`, K=2 Scaling and strict final aggregation. See
+[EVAL_RUNTIME](EVAL_RUNTIME.md) for preparation, live commands and resource
+requirements.

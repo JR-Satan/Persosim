@@ -1,15 +1,14 @@
 # Experiment and execution map
 
 This map records the executable Lifelong and Scaling K=2 stages, their input
-identities, and their completion artifacts. Artificial tests exercise contracts;
-their scripted rates are not model-quality measurements.
+identities, and their completion artifacts. All reported scores must come from
+actual model runs; the bundled benchmark contains the formal evaluation inputs.
 
 ## Input and software identities
 
 | Resource | Binding |
 | --- | --- |
 | Runtime/evaluator inputs | Five bundled MIT-licensed files under `data/`; `input-manifest.json` records bytes/SHA-256 |
-| Synthetic inputs | Separately generated external fixtures with `synthetic-manifest.json`; never mixed with the bundled inputs |
 | Software version | Package metadata in `pyproject.toml`; per-run configuration records execution identities |
 | Core environment | Linux/Python 3.11 reproduction profile, `requirements/core-lock.txt`; lower bounds in pyproject describe broader source support |
 | Native environments | Separate environments with `requirements/a_mem-linux-lock.txt`, `mem0.txt`, `structmem.txt`, `lightmem.txt`; CPU PyTorch 2.5.1 preparation |
@@ -58,8 +57,7 @@ are in [EVAL_RUNTIME](EVAL_RUNTIME.md).
 
 The source-filter choice is frozen in downstream metadata. It must not be
 changed by reinterpreting an existing workspace; use a new output root for a new
-filter or protocol. The artificial one-command chain invokes the same explicit
-filter stage and records `offline=true`.
+filter or protocol.
 
 ## Native K=2 constraint
 
@@ -71,8 +69,7 @@ K=2. Every formal native K=2 condition receives that preflight through
 bindings before opening a native backend. The preflight SHA-256 is part of the
 run configuration and resume checks. Post-hoc judging and native summaries also
 revalidate the actual preflight file and qualified pool rather than accepting a
-hash string or run metadata alone. K=1 is reserved for small non-formal smoke
-chains.
+hash string or run metadata alone.
 
 Native self memory has separate 2048-token recent and 2048-token older/native
 pools. Peer examples retain an independent 2048-token allowance per selected
@@ -81,9 +78,8 @@ source user. Changing any of these values requires a new protocol/root.
 ## Checks and verification limits
 
 The public checkout does not include project tests or GitHub CI workflows.
-For runtime readiness, use a prepared core interpreter, external verified
-tokenizer cache and `setup_runtime.py --check-only`. The optional scripted
-`run_offline_chain.py` verifies the stage wiring without provider calls.
-Native execution additionally needs its authorized private routes and local
-resources. Raw outputs remain external and private. A successful process exit
-without the required completion artifact does not establish completion.
+For runtime readiness, use a prepared core interpreter, verified tokenizer
+cache and `setup_runtime.py --check-only`. Native execution additionally needs
+its authorized private routes and local resources. Raw outputs remain external
+and private. A successful process exit without the required completion artifact
+does not establish completion.

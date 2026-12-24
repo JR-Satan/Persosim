@@ -523,20 +523,3 @@ def build_scaling_source(
         shutil.rmtree(stage, ignore_errors=True)
         raise
     return {"output_root": str(output), **metadata}
-
-
-def build_evaluator_pass_source(
-    *,
-    source_model_dir: Path,
-    output_root: Path,
-    include_personas: list[str] | None = None,
-    expected_persona_count: int = 20,
-) -> dict[str, Any]:
-    """Compatibility entry point for the formal evaluator-pass source bank."""
-    return build_scaling_source(
-        source_model_dir=source_model_dir,
-        output_root=output_root,
-        filter_choice="evaluator-pass",
-        include_personas=include_personas,
-        expected_persona_count=expected_persona_count,
-    )
