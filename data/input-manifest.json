@@ -1,0 +1,25 @@
+{
+  "files": {
+    "100user_eval.json": {
+      "bytes": 17389087,
+      "sha256": "6ee1683a57369cb07a9211500ad59611a68ba2a645770fa4da8c80d27fc04333"
+    },
+    "100user_lifeline.json": {
+      "bytes": 6626930,
+      "sha256": "f2dd42748856bf72441d992d55c2bb52b66ab3711b931501390c719cfd46b21b"
+    },
+    "20user_eval.json": {
+      "bytes": 5285809,
+      "sha256": "048b6c09e54f5b649d6031f61a860c8ffdd996b86c828a12fd732ab5d2302a22"
+    },
+    "20user_lifeline.json": {
+      "bytes": 2192418,
+      "sha256": "dd104cef56b82e06e77257835cbfe9de74e66260567d7bdc35076827cade1dea"
+    },
+    "persona_instances_5x20.jsonl": {
+      "bytes": 125537,
+      "sha256": "e2a634ff9a0ee6b4c36f2afe56478dad531a7cd82ea47051010c632a1c1886bb"
+    }
+  },
+  "license": "MIT"
+}

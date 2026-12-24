@@ -1,0 +1,19 @@
+{
+  "schema_version": "persosim_public_models_v1",
+  "models": {
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "required_files": ["config.json", "tokenizer_config.json", "tokenizer.json", "modules.json", "1_Pooling/config.json"],
+      "weight_alternatives": ["model.safetensors", "pytorch_model.bin"]
+    },
+    "microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank": {
+      "revision": "5f0c82792b7ea14c6484e015b6a072009496b7f2",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank/tree/5f0c82792b7ea14c6484e015b6a072009496b7f2",
+      "required_files": ["config.json", "tokenizer_config.json", "tokenizer.json"],
+      "weight_alternatives": ["model.safetensors", "pytorch_model.bin"]
+    }
+  }
+}

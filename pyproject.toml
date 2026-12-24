@@ -1,28 +1,38 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "persosim"
-version = "0.1.0"
-description = "A minimal, reproducible benchmark runtime for lifelong personal-memory agents"
+name = "persosim-eval"
+version = "1.0.0"
+description = "PersoSim: on-policy Lifelong and Scaling evaluation of personalized memory"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
-license = {text = "MIT"}
-authors = [{name = "PersoSim contributors"}]
 dependencies = [
-  "openai>=1.0",
-  "tiktoken>=0.7",
+    "httpx[socks]>=0.23",
+    "openai>=1.0",
+    "tiktoken>=0.7",
 ]
 
 [project.optional-dependencies]
-mem0 = ["mem0ai==2.0.12"]
-dev = ["pytest>=8.0"]
+test = ["pytest>=8"]
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["src", "src.*"]
+# personsim_eval: data loading, runners, Scaling, campaigns (src/)
+# integration:    native memory-system adapters and runners (memory_agent/)
+where = ["src", "memory_agent"]
+include = ["personsim_eval*", "integration*"]
+exclude = ["integration.tests*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-q"
+addopts = "--import-mode=importlib -p no:cacheprovider"
+# Core and adapter-contract tests use synthetic inputs. Heavyweight native
+# environments are selected explicitly; a checkout is required for them.
+testpaths = ["tests", "memory_agent/integration/tests"]
+markers = [
+    "loopback: optional local HTTP smoke; requires --allow-loopback",
+    "native: optional smoke in a system-specific native environment",
+    "historical: legacy protocol or operational tests, not the current default suite",
+]
+norecursedirs = [".git", ".venv*", "outputs", "vendor", "__pycache__"]

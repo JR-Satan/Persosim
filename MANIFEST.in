@@ -1,0 +1,124 @@
+# Reviewed source-checkout payload; never recurse over the repository root.
+include README.md LICENSE CITATION.cff pyproject.toml MANIFEST.in
+include requirements-runtime.txt setup_runtime.py conftest.py synthetic_test_helpers.py
+include .gitignore .gitattributes .env.example
+include data/README.md data/input-manifest.json
+include data/20user_lifeline.json data/20user_eval.json
+include data/100user_lifeline.json data/100user_eval.json
+include data/persona_instances_5x20.jsonl
+include configs/llm/api.example.md
+include examples/generate_synthetic_data.py
+include examples/synthetic/README.md
+include .github/workflows/ci.yml
+include docs/EVAL_RUNTIME.md docs/scaling_peer_memory_contract.md
+include docs/THIRD_PARTY.md docs/CLEAN_VERSION.md docs/RELEASE_CHECKLIST.md
+include docs/VERIFICATION.md
+include docs/REPAIR_STATUS.md
+include docs/DATA_SCHEMA.md docs/DATA_LICENSE.md docs/REPRODUCIBILITY.md
+include docs/licenses/tiktoken-LICENSE.txt
+
+# Current core, curated pure tests, and retained general entry points.
+include src/personsim_eval/*.py
+include tests/*.py
+include scripts/__init__.py scripts/_bootstrap.py scripts/check_release.py
+include scripts/export_release.py
+include scripts/validate_aggregate_runtime.py scripts/preflight_aggregate_runner.py
+include scripts/preflight_all_lifelines.py scripts/run_formal_canary.py
+include scripts/run_lifeline.py scripts/run_lifelong_phase1_campaign.py
+include scripts/run_posthoc.py scripts/run_posthoc_watcher.py
+include scripts/build_model_artifacts.py scripts/build_evaluator_pass_scaling_source.py
+include scripts/filter_scaling_source.py
+include scripts/prepare_scaling_k_experiment.py scripts/prepare_population_k2_scaling.py
+include scripts/initialize_scaling_k_workspace.py scripts/audit_scaling_k_workspace.py
+include scripts/run_scaling_k_campaign.py scripts/run_offline_chain.py
+include scripts/summarize_lifelong_experiment.py scripts/summarize_merged_lifelong_campaign.py
+include requirements/a_mem-linux-lock.txt requirements/mem0.txt
+include requirements/structmem.txt requirements/lightmem.txt
+include requirements/core-lock.txt requirements/model-resources.json
+# requirements/a_mem.txt is a legacy remote-install route, not the native lock.
+
+# Native adapters remain source-checkout components, not standalone wheel data.
+include memory_agent/integration/*.py
+include memory_agent/integration/adapters/*.py
+include memory_agent/integration/scripts/*.py
+include memory_agent/integration/tests/*.py
+include memory_agent/mem0/README.md memory_agent/mem0/tests/*.py
+include memory_agent/a_mem/README.md memory_agent/a_mem/tests/*.py
+include memory_agent/structmem/README.md memory_agent/structmem/tests/*.py
+include memory_agent/lightmem/README.md memory_agent/lightmem/tests/*.py
+
+# Preserve each vendor's own source metadata and license without relabeling it.
+include memory_agent/a_mem/vendor/A-mem/LICENSE
+include memory_agent/a_mem/vendor/A-mem/README.md
+include memory_agent/a_mem/vendor/A-mem/pyproject.toml
+include memory_agent/a_mem/vendor/A-mem/requirements.txt
+include memory_agent/a_mem/vendor/A-mem/agentic_memory/*.py
+include memory_agent/lightmem/vendor/LightMem/LICENSE
+include memory_agent/lightmem/vendor/LightMem/README.md
+include memory_agent/lightmem/vendor/LightMem/pyproject.toml
+include memory_agent/lightmem/vendor/LightMem/__init__.py
+include memory_agent/structmem/vendor/LightMem/LICENSE
+include memory_agent/structmem/vendor/LightMem/README.md
+include memory_agent/structmem/vendor/LightMem/pyproject.toml
+include memory_agent/structmem/vendor/LightMem/__init__.py
+# Explicit package directories avoid walking unrelated vendor/cache trees.
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/logging/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/topic_segmenter/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/multimodal_embedder/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/text_embedder/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/memory_manager/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/retriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/retriever/contextretriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/retriever/embeddingretriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/configs/pre_compressor/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/topic_segmenter/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/memory_buffer/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/multimodal_embedder/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/text_embedder/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/memory_manager/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/retriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/retriever/contextretriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/retriever/embeddingretriever/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/factory/pre_compressor/*.py
+include memory_agent/lightmem/vendor/LightMem/src/lightmem/memory/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/logging/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/topic_segmenter/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/multimodal_embedder/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/text_embedder/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/memory_manager/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/retriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/retriever/contextretriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/retriever/embeddingretriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/configs/pre_compressor/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/topic_segmenter/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/memory_buffer/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/multimodal_embedder/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/text_embedder/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/memory_manager/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/retriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/retriever/contextretriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/retriever/embeddingretriever/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/factory/pre_compressor/*.py
+include memory_agent/structmem/vendor/LightMem/src/lightmem/memory/*.py
+
+prune .git
+prune .secrets
+prune outputs
+prune results
+prune tools
+prune .model_cache
+prune .tokenizer-cache
+prune .venv
+prune memory_agent/mem0/.venv
+prune memory_agent/a_mem/.venv
+prune memory_agent/structmem/.venv
+prune memory_agent/lightmem/.venv
+prune build
+prune dist
+global-exclude *.py[cod] *.local.* *.secret.* *.key *.pem *.log .env
