@@ -14,12 +14,9 @@ under the project's root [MIT license](../LICENSE):
 | `data/persona_instances_5x20.jsonl` | 100 persona instances |
 
 `data/input-manifest.json` is the release's size-and-SHA-256 inventory and states
-the MIT license. No download URL or dataset version is required for this
-included project-published release. The source-release guard separately binds
-all five payloads and the manifest to hardcoded, reviewed byte counts and hashes;
-a locally edited manifest cannot authorize a changed payload. The exporter also
-verifies the bytes and records a per-file SHA-256 in `SOURCE_MANIFEST.json`
-without executing any input.
+the MIT license. No download URL or dataset version is required for the bundled
+project-published files. Runtime setup uses the manifest to check input bytes;
+it does not execute the input files.
 
 ## Separate synthetic fixtures
 
@@ -46,6 +43,5 @@ runtime verification establishes file consistency, not ownership or permission
 to redistribute an external resource.
 
 Public reports may cite this included release and publish reviewed aggregate
-metrics. They should not disclose provider errors, API configuration, or private
-experiment artifacts. Use the [release checklist](RELEASE_CHECKLIST.md) before
-sharing a source archive.
+metrics. They should not disclose provider errors, private API configuration or
+private experiment artifacts.

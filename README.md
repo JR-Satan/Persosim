@@ -22,9 +22,9 @@ virtual environments, and public model resources are not installed by it.
 | `persona_instances_5x20.jsonl` | 100 persona instances in five families |
 
 These five PersoSim-published inputs are **MIT licensed**, like the
-PersoSim-owned code. `data/input-manifest.json` records their bytes and SHA-256;
-the release guard independently rejects modified, missing, additional, or
-unreviewed data files. No external URL or mutable branch is required to use them.
+PersoSim-owned code. `data/input-manifest.json` records their bytes and SHA-256
+for runtime input checks. No external URL or mutable branch is required to use
+the bundled files.
 
 Private API configuration, provider responses, historical runs, native stores,
 raw model conversations, downloaded models, virtual environments, and caches
@@ -41,7 +41,7 @@ Persosim/
 ├── requirements-runtime.txt   Shared runtime installation requirements
 ├── setup_runtime.py           Core/native setup, resources and input checks
 ├── src/personsim_eval/        Lifelong runner, post-hoc judging and Scaling
-├── scripts/                   Campaign, filtering, preflight and export entry points
+├── scripts/                   Campaign, filtering, preflight and result aggregation
 ├── memory_agent/
 │   ├── integration/           Four native adapters, dual writes, pools and runners
 │   ├── mem0/                  Mem0 integration notes; package installed separately
@@ -51,9 +51,8 @@ Persosim/
 ├── configs/llm/               Secret-free API configuration template
 ├── data/                      Five benchmark payloads and their integrity manifest
 ├── requirements/              Core/native dependency pins and local-model metadata
-├── docs/                      Runtime protocol, data schema and release guidance
+├── docs/                      Runtime protocol, data schema and dependency notices
 ├── examples/                  Optional artificial input generator
-├── MANIFEST.in                Reviewed source-release allowlist
 ├── .env.example               Secret-free location/environment template
 ├── LICENSE                    Project MIT license
 └── CITATION.cff               Anonymous citation metadata
@@ -125,13 +124,6 @@ service; a chat model is not an embedding model.
 | --- | --- |
 | **Lifelong** | Configure the tested agent, User Simulator, primary/secondary Evaluator, and transcript embedding. Core `--model` selects a tested-model slug; native runners use `--agent-model`. Select the other LLM roles with `--user-simulator-model`, `--evaluator-model`, and `--secondary-evaluator-model`. The default vote policy is `--evaluation-strategy 2plus1`, with temperature `0.0`. |
 | **Scaling** | Preserve the Lifelong model, judge policy, embedding and native memory-update identities. Core K=2 inherits the explicit source protocol and filtered bank; native K=2 requires the qualified pool and `--scaling-preflight`. Repeat the same native role-model options when preparing preflight and running Scaling. Post-hoc reads frozen run configs, not new judge-model options. Use a new root/pool/preflight if the configuration changes. |
-
-| API-file section | Purpose |
-| --- | --- |
-| `[chatanywhere_pool]` | Tested-agent relay; core requires `key_01`–`key_05`, while a native run uses its selected `--relay-slot`. The section name does not restrict the provider. |
-| `[deepseek]` | Both Evaluator routes and the supported core DeepSeek simulator choices. Core's default `gpt-4o-mini` simulator uses the relay; `[user_simulator]` is a native-only route override. |
-| `[embedding]` | Dedicated transcript embedding key/base URL; retain `text-embedding-3-small` for the formal core pipeline. |
-| `[memory_agent]` | Native memory-update route. Stock Mem0 uses this route for both its update LLM and native embedding; separating those services requires an explicitly configured custom client. |
 
 Native role defaults are `dashscope.deepseek-v4.1-flash-1017` for the tested
 agent, simulator and primary judge, and `dashscope.kimi-k3.1-pro` for the
@@ -220,26 +212,13 @@ Additional references:
 
 - [Scaling peer-memory contract](docs/scaling_peer_memory_contract.md)
 - [Experiment and execution map](docs/REPRODUCIBILITY.md)
-- [Clean-version boundary](docs/CLEAN_VERSION.md)
-- [Verification commands and scope](docs/VERIFICATION.md)
-- [Adversarial findings and repairs](docs/REPAIR_STATUS.md)
 - [Third-party provenance](docs/THIRD_PARTY.md)
 - Native systems: [Mem0](memory_agent/mem0/README.md),
   [A-Mem](memory_agent/a_mem/README.md),
   [StructMem](memory_agent/structmem/README.md),
   [LightMem](memory_agent/lightmem/README.md)
 
-## Release and citation
-
-Run the full-directory guard before sharing code, then export to a new external file:
-
-```sh
-python3 -I -B scripts/check_release.py
-python3 -I -B scripts/export_release.py --output /external/persosim-clean-source.tar.gz
-```
-
-The archive includes a per-file SHA-256 manifest and excludes Git metadata. See
-the [source-release checklist](docs/RELEASE_CHECKLIST.md).
+## License and citation
 
 PersoSim-owned code and the five bundled inputs retain the root
 [MIT license](LICENSE). Vendor components retain their own licenses. The local

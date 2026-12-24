@@ -10,7 +10,7 @@ their scripted rates are not model-quality measurements.
 | --- | --- |
 | Runtime/evaluator inputs | Five bundled MIT-licensed files under `data/`; `input-manifest.json` records bytes/SHA-256 |
 | Synthetic inputs | Separately generated external fixtures with `synthetic-manifest.json`; never mixed with the bundled inputs |
-| Source checkout | Exported `SOURCE_MANIFEST.json` with source paths, sizes and SHA-256 |
+| Software version | Package metadata in `pyproject.toml`; per-run configuration records execution identities |
 | Core environment | Linux/Python 3.11 reproduction profile, `requirements/core-lock.txt`; lower bounds in pyproject describe broader source support |
 | Native environments | Separate environments with `requirements/a_mem-linux-lock.txt`, `mem0.txt`, `structmem.txt`, `lightmem.txt`; CPU PyTorch 2.5.1 preparation |
 | Local public models | `requirements/model-resources.json`: fixed commit revisions and required files |
