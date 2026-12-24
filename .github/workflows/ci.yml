@@ -36,14 +36,15 @@ jobs:
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
-      PERSOSIM_TOKENIZER_CACHE: ${{ runner.temp }}/persosim-tokenizer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install the pinned core reproduction profile
-        run: python -m pip install -r requirements/core-lock.txt -e .
+        run: |
+          printf 'PERSOSIM_TOKENIZER_CACHE=%s/persosim-tokenizer\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          python -m pip install -r requirements/core-lock.txt -e .
       - name: Explicitly prepare the checksum-verified public tokenizer
         run: python -I -B setup_runtime.py --prepare-tokenizer --skip-check
       - name: Run synthetic core and integration regressions
