@@ -11,7 +11,7 @@ from integration.contracts import MemoryCandidate, TaskMemoryRecord, WriteReceip
 from integration.api_routing import _public_endpoint
 
 
-DEFAULT_BASE_URL = "https://api.chatanywhere.tech/v1"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_LLM_MODEL = "gpt-4o-mini"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
 

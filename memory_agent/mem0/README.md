@@ -1,40 +1,20 @@
-# Mem0 native integration
+# Mem0
 
-This is PersoSim's native Mem0 condition, not a replacement transcript-only RAG
-implementation. It uses the installed **`mem0ai==2.0.12`** distribution, retains
-**`gpt-4o-mini`** for native memory updates and **`text-embedding-3-small`** for
-native embeddings, and stores per-user native state locally. These identities
-are frozen in `integration.registry.SYSTEM_RELEASES`.
+PersoSim uses [Mem0](https://github.com/mem0ai/mem0) through
+`mem0ai==2.0.12`, with `gpt-4o-mini` memory updates and
+`text-embedding-3-small` native embeddings.
 
-After core/tokenizer preparation in [EVAL_RUNTIME](../../docs/EVAL_RUNTIME.md),
-prepare the separate **Linux/Python 3.11** environment from the checkout root:
+After [core and tokenizer setup](../../README.md#installation), prepare the
+Linux/Python 3.11 environment from the repository root:
 
 ```sh
 python3 -B setup_runtime.py --native mem0 --install-native --native-python python3.11 --skip-check
+python3 -B setup_runtime.py --native mem0 --check-only
 ```
 
-`requirements/mem0.txt` is the active native pin set. Preparation may download
-packages/the public tokenizer without calling a live model provider. Real Mem0
-embedding/update calls need a privately configured memory route, which is
-separate from the tested-agent and evaluator routes. Do not place keys or real
-endpoint values in commands or published artifacts. Formal K=2 additionally
-requires a validated `--scaling-preflight`. The public checkout does not include
-project tests, offline helpers or CI workflows.
+Configure the memory-update API in `[memory_agent]` and transcript embedding
+in `[embedding]`. Each user has an isolated native store.
+Use [run_condition.py](../integration/scripts/run_condition.py) for Lifelong
+and Scaling; `--help` lists its arguments.
 
-Each Lifelong user starts empty and writes only actual earlier interactions.
-The local adapter checks task/user/run identity and rejects zero-memory writes;
-when native extraction is empty it uses Mem0's supported raw-message fallback,
-with observed transcript content only, never evaluator/gold data. Task ledgers,
-checkpoints, and provenance must remain aligned on resume.
-
-Scaling starts fresh target state and reads immutable other-user Lifelong shards.
-Peer qualification requires interaction success **and** evaluator pass; current
-task provenance is excluded before distinct-user K=2 selection. Self memory uses
-**2048 recent-transcript tokens plus an independent 2048-token older/native
-pool**; each selected peer has its own 2048-token allowance. Do not mutate a
-frozen peer shard or reuse a different model's pool.
-
-See [EVAL_RUNTIME](../../docs/EVAL_RUNTIME.md), the
-[peer-memory contract](../../docs/scaling_peer_memory_contract.md), and
-[third-party notices](../../docs/THIRD_PARTY.md). Mem0 is not vendored here; its
-installed distribution retains its own licenses/notices, not the root MIT license.
+Mem0 is installed separately and retains its distribution's licenses and notices.

@@ -31,7 +31,7 @@ def _model_cache_dir() -> Path:
     return MODEL_CACHE_DIR
 
 
-DEFAULT_BASE_URL = "https://api.chatanywhere.tech/v1"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_LLM_MODEL = "gpt-4o-mini"
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 

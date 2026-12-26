@@ -98,35 +98,42 @@ def load_api_routing(
         raise ValueError("relay_slot must be between 1 and 5")
     config_path = config_path.resolve()
     parsed = parse_markdown_api_config(config_path)
-    pool = parsed.get("chatanywhere_pool", {})
-    deepseek = parsed.get("deepseek", {})
-    relay_key_name = RELAY_KEY_NAMES[relay_slot - 1]
-    relay_key, relay_url = _route({
-        "api_key": pool.get(relay_key_name, ""),
-        "api_key_env": pool.get(relay_key_name + "_env", ""),
-        "base_url": pool.get("base_url", ""),
-        "base_url_env": pool.get("base_url_env", ""),
-    })
-    evaluator_key, evaluator_url = _route(deepseek)
-    relay_api_key = _require({relay_key_name: relay_key}, relay_key_name, "chatanywhere_pool")
-    relay_base_url = _require({"base_url": relay_url}, "base_url", "chatanywhere_pool")
-    evaluator_api_key = _require({"api_key": evaluator_key}, "api_key", "deepseek")
-    evaluator_base_url = _require({"base_url": evaluator_url}, "base_url", "deepseek")
+    if "tested_agent" in parsed:
+        agent_section = parsed["tested_agent"]
+    else:
+        # Retain support for private configurations used by existing runs.
+        pool = parsed.get("chatanywhere_pool", {})
+        relay_key_name = RELAY_KEY_NAMES[relay_slot - 1]
+        agent_section = {
+            "api_key": pool.get(relay_key_name, ""),
+            "api_key_env": pool.get(relay_key_name + "_env", ""),
+            "base_url": pool.get("base_url", ""),
+            "base_url_env": pool.get("base_url_env", ""),
+        }
+    evaluator_section = parsed.get("evaluator", parsed.get("deepseek", {}))
+    relay_key, relay_url = _route(agent_section)
+    evaluator_key, evaluator_url = _route(evaluator_section)
+    relay_api_key = _require({"api_key": relay_key}, "api_key", "tested_agent")
+    relay_base_url = _require({"base_url": relay_url}, "base_url", "tested_agent")
+    evaluator_api_key = _require({"api_key": evaluator_key}, "api_key", "evaluator")
+    evaluator_base_url = _require({"base_url": evaluator_url}, "base_url", "evaluator")
     _public_endpoint(relay_base_url)
     _public_endpoint(evaluator_base_url)
 
-    # The simulator can use a different relay than the tested agent: gpt-4o-mini
-    # is disabled on some gateways, so an explicit [user_simulator] section with
-    # its own base_url/api_key takes precedence over the shared pool.
+    # Simulator and native memory-update credentials are independent roles.
     simulator_section = parsed.get("user_simulator", {})
     simulator_key, simulator_url = _route(simulator_section)
+    if "tested_agent" in parsed and "user_simulator" in parsed:
+        _require({"api_key": simulator_key}, "api_key", "user_simulator")
+        _require({"base_url": simulator_url}, "base_url", "user_simulator")
     simulator_api_key = simulator_key or relay_api_key
     simulator_base_url = simulator_url or relay_base_url
-    # Native memory systems retain their release-pinned gpt-4o-mini update
-    # model.  Its route is independent of both the tested agent and simulator:
-    # either of those may use a gateway where gpt-4o-mini is unavailable.
+    # This route does not change the adapter's native memory-update model.
     memory_section = parsed.get("memory_agent", {})
     memory_key, memory_url = _route(memory_section)
+    if "tested_agent" in parsed and "memory_agent" in parsed:
+        _require({"api_key": memory_key}, "api_key", "memory_agent")
+        _require({"base_url": memory_url}, "base_url", "memory_agent")
     memory_api_key = memory_key or relay_api_key
     memory_base_url = memory_url or relay_base_url
     _public_endpoint(memory_base_url)
@@ -165,6 +172,9 @@ def load_api_routing(
     )
     embedding_section = parsed.get("embedding", {})
     embedding_key, embedding_url = _route(embedding_section)
+    if "tested_agent" in parsed and "embedding" in parsed:
+        _require({"api_key": embedding_key}, "api_key", "embedding")
+        _require({"base_url": embedding_url}, "base_url", "embedding")
     _public_endpoint(embedding_url or relay_base_url)
     embedding_settings = load_embedding_settings(
         config_path.parent,

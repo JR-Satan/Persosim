@@ -1,47 +1,21 @@
-# A-Mem native integration
+# A-Mem
 
-PersoSim's A-Mem condition uses the retained local **agentic-memory** source in
-`vendor/A-mem/`, with documented native reference
-**`ceffb860f0712bbae97b184d440df62bc910ca8d`**. Native memory updates remain
-**`gpt-4o-mini`**, with local **`all-MiniLM-L6-v2`** embeddings. Native notes and
-associations are retrieved through A-Mem, not replaced with NaiveRAG transcripts.
-The reference is declared metadata, not a byte-verified pristine upstream snapshot.
+PersoSim uses locally adapted [A-Mem](https://github.com/agiresearch/A-mem)
+source in `vendor/A-mem/`, with `gpt-4o-mini` memory updates and local
+`all-MiniLM-L6-v2` embeddings. Retrieval uses native notes and associations.
 
-After core/tokenizer preparation in [EVAL_RUNTIME](../../docs/EVAL_RUNTIME.md),
-use A-Mem's separate **Linux/Python 3.11** environment, from the checkout root:
+After [core and tokenizer setup](../../README.md#installation), prepare the
+Linux/Python 3.11 environment from the repository root:
 
 ```sh
 python3 -B setup_runtime.py --native a_mem --install-native --native-python python3.11 --skip-check
 python3 -B setup_runtime.py --native a_mem --prepare-models --skip-check
+python3 -B setup_runtime.py --native a_mem --check-only
 ```
 
-The bootstrap uses **`requirements/a_mem-linux-lock.txt`**, the retained CPU
-Torch pin, and local vendor installation **without dependency resolution**.
-Do not substitute `requirements/a_mem.txt`: it is a legacy remote-install recipe,
-not the current lock. Package/model/tokenizer preparation can access download
-services without calling a live provider. Prefetch MiniLM before using
-hub-offline mode; no model weights or environment are shipped here.
+Setup uses [a_mem-linux-lock.txt](../../requirements/a_mem-linux-lock.txt) and
+the local vendor source. Configure memory updates in `[memory_agent]`.
+Use [run_condition.py](../integration/scripts/run_condition.py) for Lifelong
+and Scaling; `--help` lists its arguments.
 
-Formal K=2 requires a validated `--scaling-preflight`. The public checkout does
-not include project tests, offline helpers or CI workflows. Live runs need
-private routing for the native update model in addition to
-tested-agent/simulator/judge routes, never credentials in CLI arguments.
-
-Native state is per user/run/system and begins empty for Lifelong. The integration
-serializes/checkpoints notes, retains task provenance and observed-transcript
-audits, and rejects incompatible resume identities. Scaling freezes completed
-source shards, gates all contributing task provenance on interaction success
-and evaluator pass, reads other-user shards only, and starts fresh target state.
-Same-task peer provenance is excluded before distinct-user K=2 selection.
-
-Visible self memory uses **2048 recent-transcript tokens plus an independent
-2048-token older/native pool**, with exact `o200k_base` accounting. Each selected
-peer receives a separate 2048-token allowance. Native rankings,
-update model, embedding identity, freeze checks, and ledger recovery are not
-changed to make an installation/smoke test pass.
-
-See [EVAL_RUNTIME](../../docs/EVAL_RUNTIME.md) and the
-[peer-memory contract](../../docs/scaling_peer_memory_contract.md). The retained
-[vendor MIT license](vendor/A-mem/LICENSE) and notices remain in force; the root
-MIT license does not relicense vendors. See [THIRD_PARTY](../../docs/THIRD_PARTY.md)
-for upstream-reference and local-snapshot boundaries.
+The vendor source retains its [MIT license](vendor/A-mem/LICENSE).

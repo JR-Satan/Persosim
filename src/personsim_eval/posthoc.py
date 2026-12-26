@@ -443,13 +443,16 @@ def _evaluator_roles(
     *, api_config: Path, primary: str, secondary: str | None
 ) -> tuple[RoleSettings, RoleSettings | None]:
     config = api_settings.parse_markdown_api_config(api_config.expanduser().resolve())
-    api_key, base_url = api_settings.resolve_api_credentials(
-        {
+    if "evaluator" in config:
+        api_key, base_url = api_settings.resolve_api_credentials(
+            config["evaluator"], api_key_envs=(), base_url_envs=(),
+        )
+    else:
+        api_key, base_url = api_settings.resolve_api_credentials({
             **(config.get("global") or {}),
             **(config.get("generation") or {}),
             **(config.get("deepseek") or {}),
-        }
-    )
+        })
     primary_settings = RoleSettings(
         role="evaluator",
         model=primary,

@@ -3,7 +3,8 @@
 Runtime token counting never provisions resources or invokes tiktoken's remote
 loader. Prepare the table separately (setup_runtime.py), then point the cache
 environment variables at it. The constructor matches tiktoken's public
-``o200k_base`` definition; see its MIT-licensed openai_public.py implementation.
+``o200k_base`` definition; see its MIT-licensed openai_public.py implementation
+and the notice in licenses/tiktoken-LICENSE.txt.
 """
 from __future__ import annotations
 

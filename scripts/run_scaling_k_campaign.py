@@ -53,10 +53,7 @@ from personsim_eval.scaling_runtime import (  # noqa: E402
 from personsim_eval.scaling_workspace import audit_scaling_workspace  # noqa: E402
 
 
-DEFAULT_ROOT = (
-    OUTPUT_ROOT
-    / "scaling_k_two_stage_guarded_deepseek_v4_flash_20260721"
-)
+DEFAULT_ROOT = OUTPUT_ROOT / "scaling"
 TASK_IDS = tuple(f"task_{index:03d}" for index in range(1, 51))
 
 
@@ -64,19 +61,29 @@ def _resolve_formal_routes(config: dict[str, dict[str, str]]) -> tuple[dict, dic
     """Resolve the same explicit-file environment bindings as Lifelong."""
     def route(values):
         return resolve_api_credentials(values, api_key_envs=(), base_url_envs=())
-    key, url = route(config.get("deepseek") or {})
+    key, url = route(config.get("evaluator" if "evaluator" in config else "deepseek") or {})
     if not key or not url:
-        raise RuntimeError("official DeepSeek configuration is incomplete")
+        raise RuntimeError("[evaluator] configuration is incomplete")
     pool = dict(config.get("chatanywhere_pool") or {})
-    _, pool_url = route(pool)
-    keys = [route({
-        "api_key": pool.get(f"key_{index:02d}"),
-        "api_key_env": pool.get(f"key_{index:02d}_env"),
-    })[0] for index in range(1, 6)]
+    if "tested_agent" in config:
+        tested_key, pool_url = route(config["tested_agent"])
+        keys = [tested_key]
+    else:
+        _, pool_url = route(pool)
+        keys = [route({
+            "api_key": pool.get(f"key_{index:02d}"),
+            "api_key_env": pool.get(f"key_{index:02d}_env"),
+        })[0] for index in range(1, 6)]
     if not pool_url or any(not item for item in keys):
-        raise RuntimeError("five-key tested-model pool is incomplete")
+        raise RuntimeError("[tested_agent] configuration is incomplete")
+    simulator_key, simulator_url = route(config.get("user_simulator") or {})
+    if "user_simulator" in config and (not simulator_key or not simulator_url):
+        raise RuntimeError("[user_simulator] configuration is incomplete")
     embedding_key, embedding_url = route(config.get("embedding") or {})
-    return ({"api_key": key, "base_url": url}, {**pool, "base_url": pool_url},
+    if "embedding" in config and (not embedding_key or not embedding_url):
+        raise RuntimeError("[embedding] configuration is incomplete")
+    return ({"api_key": key, "base_url": url}, {"base_url": pool_url,
+            "simulator_api_key": simulator_key, "simulator_base_url": simulator_url},
             keys, embedding_key or keys[0], embedding_url or pool_url)
 
 
@@ -105,8 +112,7 @@ class RoleSemaphoreClient:
         settings: RoleSettings,
         metadata: dict[str, Any] | None = None,
     ) -> Any:
-        # Only official DeepSeek-Pro traffic shares the global Pro capacity.
-        # GPT-4o-mini simulators and relay-hosted tested agents use the five-key pool.
+        # Judge and simulator traffic have independent concurrency limits.
         if role == "evaluator":
             with self.pro_semaphore:
                 return self.client.complete(role, messages, settings, metadata)
@@ -123,6 +129,8 @@ def _user_simulator_role_settings(
     relay_base_url: str,
     deepseek_api_key: str,
     deepseek_base_url: str,
+    simulator_api_key: str | None = None,
+    simulator_base_url: str | None = None,
 ) -> RoleSettings:
     routes = {
         "gpt-4o-mini": (relay_api_key, relay_base_url),
@@ -142,8 +150,8 @@ def _user_simulator_role_settings(
         max_output_tokens=2048,
         timeout_seconds=90,
         max_retries=1,
-        api_key=api_key,
-        base_url=base_url,
+        api_key=simulator_api_key or api_key,
+        base_url=simulator_base_url or base_url,
     )
 
 
@@ -444,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         "--simulator-concurrency",
         type=int,
         default=5,
-        help="User-simulator concurrency; measured ~65 RPM with zero 429s at 5.",
+        help="Maximum concurrent user-simulator requests.",
     )
     parser.add_argument("--max-attempts", type=int, default=8)
     parser.add_argument("--retry-cooldown", type=float, default=20.0)
@@ -695,6 +703,8 @@ def main(argv: list[str] | None = None) -> int:
                     relay_base_url=str(pool["base_url"]),
                     deepseek_api_key=str(deepseek["api_key"]),
                     deepseek_base_url=str(deepseek["base_url"]),
+                    simulator_api_key=pool.get("simulator_api_key"),
+                    simulator_base_url=pool.get("simulator_base_url"),
                 ),
                 "tested_agent": RoleSettings(
                     role="tested_agent",

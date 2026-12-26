@@ -71,12 +71,57 @@ PERSONA_CONCURRENCY = 5
 PERSONA_MAX_ATTEMPTS_DEFAULT = 3
 
 
+def _resolve_campaign_routes(config: dict[str, dict[str, str]]) -> dict[str, Any]:
+    """Read role credentials, retaining compatibility with older private files."""
+    def route(section: str) -> tuple[str | None, str | None]:
+        return resolve_api_credentials(
+            config.get(section) or {}, api_key_envs=(), base_url_envs=()
+        )
+
+    evaluator_key, evaluator_url = route("evaluator" if "evaluator" in config else "deepseek")
+    if not evaluator_key or not evaluator_url:
+        raise RuntimeError("[evaluator] configuration is incomplete")
+    if "tested_agent" in config:
+        tested_key, tested_url = route("tested_agent")
+        tested_keys = [tested_key]
+    else:
+        pool = config.get("chatanywhere_pool") or {}
+        _, tested_url = route("chatanywhere_pool")
+        tested_keys = [resolve_api_credentials({
+            "api_key": pool.get(f"key_{index:02d}"),
+            "api_key_env": pool.get(f"key_{index:02d}_env"),
+        }, api_key_envs=(), base_url_envs=())[0] for index in range(1, 6)]
+    if not tested_url or any(not key for key in tested_keys):
+        raise RuntimeError("[tested_agent] configuration is incomplete")
+    simulator_key, simulator_url = route("user_simulator")
+    if "user_simulator" in config and (not simulator_key or not simulator_url):
+        raise RuntimeError("[user_simulator] configuration is incomplete")
+    embedding_key, embedding_url = route("embedding")
+    if "embedding" in config and (not embedding_key or not embedding_url):
+        raise RuntimeError("[embedding] configuration is incomplete")
+    embedding = config.get("embedding") or {}
+    return {
+        "pool_keys": tested_keys,
+        "pool_url": tested_url,
+        "deepseek_key": evaluator_key,
+        "deepseek_url": evaluator_url,
+        "simulator_api_key": simulator_key,
+        "simulator_base_url": simulator_url,
+        "embedding_settings": EmbeddingSettings(
+            model=str(embedding.get("model") or "text-embedding-3-small"),
+            timeout_seconds=int(embedding.get("timeout_seconds") or 90),
+            max_retries=int(embedding.get("max_retries") or 4),
+            api_key=embedding_key or tested_keys[0],
+            base_url=embedding_url or tested_url,
+        ),
+    }
+
+
 class RoleSemaphoreClient:
     """Bound per-role concurrency across all model conditions.
 
-    The judge and the user simulator are each rate-limited by their provider:
-    the judge shares the LiteLLM bucket, the simulator is capped by the relay.
-    Separate semaphores keep one role's bursts from starving the other.
+    Separate semaphores keep judge and simulator traffic within their
+    configured concurrency limits.
     """
 
     def __init__(
@@ -313,6 +358,8 @@ def _run_persona(
     embedding_client_override: Any | None = None,
     recent_token_budget: int | None = None,
     tested_agent_max_output_tokens: int = 4096,
+    simulator_api_key: str | None = None,
+    simulator_base_url: str | None = None,
 ) -> dict[str, Any]:
     persona_dir = model_dir / persona_id
     completed = _completed_result(
@@ -350,8 +397,8 @@ def _run_persona(
             timeout_seconds=90,
             # The simulator is the tightest rate limit, so allow transport retries.
             max_retries=3,
-            api_key=deepseek_key if simulator_uses_official_deepseek else pool_key,
-            base_url=deepseek_url if simulator_uses_official_deepseek else pool_url,
+            api_key=simulator_api_key or (deepseek_key if simulator_uses_official_deepseek else pool_key),
+            base_url=simulator_base_url or (deepseek_url if simulator_uses_official_deepseek else pool_url),
         ),
         "tested_agent": RoleSettings(
             role="tested_agent",
@@ -737,8 +784,7 @@ def _run_models_jointly(
                         break
                 worker_slot = free_slots[0]
                 slot_owners[worker_slot] = (slug, persona_id)
-                # Every model has its own relay credential.  Never reuse the
-                # DS evamux key for an external chatanywhere model.
+                # Preserve each tested model's independently configured route.
                 model_keys = spec.get("pool_keys") or pool_keys
                 key = model_keys[key_cursor % len(model_keys)]
                 key_cursor += 1
@@ -769,6 +815,8 @@ def _run_models_jointly(
                     pool_url=spec["pool_url"],
                     deepseek_key=spec.get("deepseek_key") or deepseek_key,
                     deepseek_url=spec.get("deepseek_url") or deepseek_url,
+                    simulator_api_key=spec.get("simulator_api_key"),
+                    simulator_base_url=spec.get("simulator_base_url"),
                     runtime_hash=runtime_hash,
                     eval_hash=eval_hash,
                     pro_semaphore=pro_semaphore,
@@ -1036,7 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--phase-root",
         type=Path,
-        default=OUTPUT_ROOT / "lifelong_phase1_20260721",
+        default=OUTPUT_ROOT / "lifelong",
     )
     parser.add_argument(
         "--model",
@@ -1091,23 +1139,20 @@ def main(argv: list[str] | None = None) -> int:
         "--simulator-concurrency",
         type=int,
         default=5,
-        help=(
-            "User-simulator concurrency. Measured: 5 concurrent gpt-4o-mini calls "
-            "held ~65 RPM with zero 429s, matching the ~60 RPM relay allowance."
-        ),
+        help="Maximum concurrent user-simulator requests.",
     )
     parser.add_argument(
         "--evaluator-model",
         default="dashscope.deepseek-v4.1-flash-1017",
         help=(
-            "Primary post-hoc judge on the [deepseek] route. Changing it changes "
+            "Primary post-hoc judge on the [evaluator] route. Changing it changes "
             "the frozen protocol, so use a fresh --phase-root."
         ),
     )
     parser.add_argument(
         "--secondary-evaluator-model",
         default="dashscope.kimi-k3.1-pro",
-        help="Second judge used by the 2plus1 strategy on the [deepseek] route.",
+        help="Second judge used by the 2plus1 strategy on the [evaluator] route.",
     )
     parser.add_argument(
         "--evaluation-strategy",
@@ -1241,7 +1286,7 @@ def main(argv: list[str] | None = None) -> int:
             }
     else:
         # Discover only requested conditions. Each selected configuration carries
-        # its tested-model pool and shared simulator/judge/embedding services;
+        # its tested-model and simulator/judge/embedding services;
         # an unselected model must not require another private configuration.
         parsed_configs: dict[Path, dict[str, dict[str, str]]] = {}
         for slug in selected_slugs:
@@ -1259,51 +1304,10 @@ def main(argv: list[str] | None = None) -> int:
             if config_path not in parsed_configs:
                 parsed_configs[config_path] = parse_markdown_api_config(config_path)
             config = parsed_configs[config_path]
-            model_deepseek = config.get("deepseek") or {}
-            deepseek_key, deepseek_url = resolve_api_credentials(model_deepseek)
-            model_pool = config.get("chatanywhere_pool") or {}
-            pool_values = {
-                "base_url": model_pool.get("base_url"),
-                "base_url_env": model_pool.get("base_url_env"),
-            }
-            _, model_pool_url = resolve_api_credentials(pool_values)
-            model_pool_keys = [
-                resolve_api_credentials(
-                    {
-                        "api_key": model_pool.get(f"key_{index:02d}"),
-                        "api_key_env": model_pool.get(f"key_{index:02d}_env"),
-                    }
-                )[0]
-                if model_pool.get(f"key_{index:02d}")
-                or model_pool.get(f"key_{index:02d}_env")
-                else None
-                for index in range(1, 6)
-            ]
-            if not deepseek_key or not deepseek_url:
-                raise RuntimeError(f"{slug}: shared judge configuration is incomplete")
-            if not model_pool_url or any(not key for key in model_pool_keys):
-                raise RuntimeError(f"{slug}: five-key tested-model pool is incomplete")
-            embedding = config.get("embedding") or {}
-            embedding_key, embedding_url = resolve_api_credentials(
-                {
-                    **embedding,
-                    "api_key": embedding.get("api_key") or model_pool_keys[0],
-                    "base_url": embedding.get("base_url") or model_pool_url,
-                }
-            )
-            per_model_routes[slug] = {
-                "pool_keys": model_pool_keys,
-                "pool_url": str(model_pool_url),
-                "deepseek_key": str(deepseek_key),
-                "deepseek_url": str(deepseek_url),
-                "embedding_settings": EmbeddingSettings(
-                    model=str(embedding.get("model") or "text-embedding-3-small"),
-                    timeout_seconds=int(embedding.get("timeout_seconds") or 90),
-                    max_retries=int(embedding.get("max_retries") or 4),
-                    api_key=embedding_key,
-                    base_url=embedding_url,
-                ),
-            }
+            try:
+                per_model_routes[slug] = _resolve_campaign_routes(config)
+            except RuntimeError as exc:
+                raise RuntimeError(f"{slug}: {exc}") from None
         first = per_model_routes[selected_slugs[0]]
         deepseek = {"api_key": first["deepseek_key"], "base_url": first["deepseek_url"]}
         pool = {"base_url": first["pool_url"]}
@@ -1456,6 +1460,8 @@ def main(argv: list[str] | None = None) -> int:
                 "embedding_settings": route["embedding_settings"],
                 "deepseek_key": route.get("deepseek_key", str(deepseek["api_key"])),
                 "deepseek_url": route.get("deepseek_url", str(deepseek["base_url"])),
+                "simulator_api_key": route.get("simulator_api_key"),
+                "simulator_base_url": route.get("simulator_base_url"),
             }
         )
     shared_slot_pool = (

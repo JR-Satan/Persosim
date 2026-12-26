@@ -1,219 +1,120 @@
 # PersoSim
 
-PersoSim evaluates personalized assistants through **on-policy Lifelong**
-interaction and **Scaling K=2** with experience from other users. This is the
-**1.0.0 clean source checkout**: current core runners, four native memory
-integrations, reviewed vendor source, five public MIT-licensed input files,
-dependency pins, and reproducible runtime entry points. Citation metadata remains
-anonymous for double-blind review.
+PersoSim evaluates personalized assistants using reference histories, sequential
+Lifelong interactions, and Scaling K=2 with experience from two other users.
+It includes core runners and native Mem0, A-Mem, StructMem, and LightMem integrations.
 
-The supported artifact is a **source checkout plus an editable installation**.
-A core wheel is not a standalone native runtime: scripts, vendor trees, native
-virtual environments, and public model resources are not installed by it.
+## Contents
 
-## Included data and release boundary
+- `src/personsim_eval/`: interaction, memory, and evaluation code.
+- `scripts/`: campaigns, post-hoc judging, source filtering, and aggregation.
+- `memory_agent/`: native adapters and their vendor source.
+- `configs/llm/`: role-based API configuration template.
+- `data/`: benchmark inputs and integrity manifest.
+- `requirements/`: dependency pins and public-model specifications.
 
-`data/` contains exactly:
+## Data
 
-| File | Contents |
+| Files | Contents |
 | --- | --- |
-| `20user_lifeline.json`, `20user_eval.json` | 20 users × 50 ordered tasks |
-| `100user_lifeline.json`, `100user_eval.json` | 100 users × 50 ordered tasks |
+| `20user_lifeline.json`, `20user_eval.json` | 20 users × 50 tasks |
+| `100user_lifeline.json`, `100user_eval.json` | 100 users × 50 tasks |
 | `persona_instances_5x20.jsonl` | 100 persona instances in five families |
 
-These five PersoSim-published inputs are **MIT licensed**, like the
-PersoSim-owned code. `data/input-manifest.json` records their bytes and SHA-256
-for runtime input checks. No external URL or mutable branch is required to use
-the bundled files.
+Inputs are bundled under `data/`. [input-manifest.json](data/input-manifest.json)
+records their sizes and SHA-256 hashes.
 
-Private API configuration, provider responses, historical runs, native stores,
-raw model conversations, downloaded models, virtual environments, caches and
-development-only checking scripts are not shipped. Vendor components and model
-resources retain their own licenses.
+## Installation
 
-## Directory structure
-
-```text
-Persosim/
-├── README.md                  Overview, API configuration and quick start
-├── pyproject.toml             Core package metadata and runtime dependencies
-├── requirements-runtime.txt   Shared runtime installation requirements
-├── setup_runtime.py           Core/native setup, resources and input checks
-├── src/personsim_eval/        Lifelong runner, post-hoc judging and Scaling
-├── scripts/                   Campaign, filtering, preflight and result aggregation
-├── memory_agent/
-│   ├── integration/           Four native adapters, dual writes, pools and runners
-│   ├── mem0/                  Mem0 integration notes; package installed separately
-│   ├── a_mem/vendor/A-mem/    Retained A-Mem source and license
-│   ├── structmem/vendor/      StructMem backend source and license
-│   └── lightmem/vendor/       LightMem backend source and license
-├── configs/llm/               Secret-free API configuration template
-├── data/                      Five benchmark payloads and their integrity manifest
-├── requirements/              Core/native dependency pins and local-model metadata
-├── docs/                      Runtime protocol, data schema and dependency notices
-├── .env.example               Secret-free location/environment template
-├── LICENSE                    Project MIT license
-└── CITATION.cff               Anonymous citation metadata
-```
-
-Project tests, helpers, CI workflows, private API files and actual run outputs
-are not distributed. Native environments, tokenizers and downloaded models are
-prepared separately; place caches and run products outside the checkout.
-
-## Current experiment
-
-1. **Lifelong:** each user starts with an empty, isolated memory store and runs
-   tasks sequentially. Memory comes from that user's actual earlier interactions;
-   evaluator answers are not memory.
-2. **Post-hoc:** judge frozen interactions separately. The campaign default is
-   two independent first votes plus one primary tie-break when needed (`2plus1`),
-   with temperature **0.0**. Unresolved/invalid judgments remain unknown.
-3. **Explicit source filter:** after Lifelong judging and before Scaling, run
-   `scripts/filter_scaling_source.py`. The default `evaluator-pass` choice admits
-   only successful interactions with current `pass=true`. `--filter none` is an
-   explicitly different unfiltered experiment; its identity and source hashes
-   are frozen downstream.
-4. **Scaling, K=2:** every target starts fresh, reads the selected immutable
-   source bank, and receives examples from **two distinct non-target users**.
-   Same-task peer provenance is excluded and peer examples are non-authoritative.
-5. **Final aggregation:** Scaling is complete only when every expected baseline
-   and condition task has a current boolean judgment. Missing or unresolved
-   judgments cannot produce a `complete` workspace.
-
-The paper reproduction profile (`--profile paper`) uses Gemini 3.6 Flash,
-the DeepSeek simulator, independent **2048 recent + 2048 older** NaiveRAG pools,
-and an **8192-token** tested-agent completion cap. The default `legacy` profile
-retains its original model bindings and shared **2048-token** self memory for
-compatible resumes; it is a separate configuration. Native self
-memory uses **2048 recent-transcript tokens plus an independent 2048-token
-older/native pool**. Each selected peer has a separate **2048-token** allowance.
-All visible budgets use exact tokenization. Models, vote policy, budgets, prompts,
-data bindings, source filters, and source-pool hashes must stay frozen on resume.
-
-## Locations and private configuration
-
-Bundled inputs are used by default. Custom authorized inputs remain external;
-outputs, private configuration, and caches use independent locations:
-
-| Environment variable | Location |
-| --- | --- |
-| `PERSOSIM_DATA_DIR` | Bundled `data/` or an external input directory |
-| `PERSOSIM_LLM_CONFIG_DIR` | Private configuration directory |
-| `PERSOSIM_OUTPUT_ROOT` | Core run artifacts and `scaling-preflight/` |
-| `PERSOSIM_NATIVE_OUTPUT_ROOT` | Native run artifacts |
-| `PERSOSIM_TOKENIZER_CACHE` | Verified public tokenizer cache |
-| `PERSOSIM_MODEL_CACHE` | Public native embedding/compression resources |
-
-Use the [configuration template](configs/llm/api.example.md) and the brief
-[API configuration](#api-configuration) instructions below. Keep credentials in
-named environment variables or protected files outside the checkout, never in
-command arguments. Real-data runs must use explicitly authorized provider routes.
-
-The [field dictionary](docs/DATA_SCHEMA.md) documents runtime, evaluator,
-persona, state, and output fields. [Data licensing](docs/DATA_LICENSE.md) covers
-the five bundled inputs and the separate boundary for custom external data.
-The current input manifest versions two corrected opening requests in the
-100-user release. The 20-user paper inputs and all evaluator requirements retain
-their original bytes. Use a new output root with the updated 100-user inputs.
-
-## API configuration
-
-Copy [api.example.md](configs/llm/api.example.md) to a protected external
-directory, set its permissions to `0600`, populate the named `*_env` bindings,
-and pass the file with `--api-config`. Set complete key/base-URL pairs for each
-service; a chat model is not an embedding model.
-
-| Stage | Models and configuration |
-| --- | --- |
-| **Lifelong** | Configure the tested agent, User Simulator, primary/secondary Evaluator, and transcript embedding. Core `--model` selects a tested-model slug; native runners use `--agent-model`. Select the other LLM roles with `--user-simulator-model`, `--evaluator-model`, and `--secondary-evaluator-model`. The default vote policy is `--evaluation-strategy 2plus1`, with temperature `0.0`. |
-| **Scaling** | Preserve the Lifelong model, judge policy, embedding and native memory-update identities. Core K=2 inherits the explicit source protocol and filtered bank; native K=2 requires the qualified pool and `--scaling-preflight`. Repeat the same native role-model options when preparing preflight and running Scaling. Post-hoc reads frozen run configs, not new judge-model options. Use a new root/pool/preflight if the configuration changes. |
-
-Native role defaults are `dashscope.deepseek-v4.1-flash-1017` for the tested
-agent, simulator and primary judge, and `dashscope.kimi-k3.1-pro` for the
-secondary judge. Native **memory-update** models are separate: the retained
-adapters use `gpt-4o-mini`. Role CLI options and `[memory_agent]` routes do not
-change an adapter's `llm_model`; a custom model must match adapter construction
-and the frozen population manifest. A-Mem/StructMem/LightMem native embeddings
-use prepared local MiniLM models rather than an embedding API.
-
-There is no universal `reasoning_effort` API-file setting in this checkout.
-Custom request options must be applied by the actual core and vendor clients.
-See [EVAL_RUNTIME](docs/EVAL_RUNTIME.md) for the staged commands.
-
-## Installation and checks
-
-Use Python **3.10 or later** for the core; **Linux/Python 3.11** is the supported
-native preparation profile. Run commands from the checkout root. Preparation is
-explicit: `--install-core`, `--prepare-tokenizer`, and `--prepare-models` may
-access package/public download services, but never call a live model provider.
-With no preparation flags, bootstrap is a read-only check.
+Use Python 3.10+ for the core and Linux/Python 3.11 for native integrations.
+Run from the repository root; keep configuration, outputs, and caches in a
+separate work directory.
 
 ```sh
-WORK=$(mktemp -d)
+PERSOSIM_WORK="$HOME/persosim-work"
 export PERSOSIM_DATA_DIR="$PWD/data"
-export PERSOSIM_LLM_CONFIG_DIR="$WORK/private-config"
-export PERSOSIM_OUTPUT_ROOT="$WORK/outputs"
-export PERSOSIM_NATIVE_OUTPUT_ROOT="$WORK/native-outputs"
-export PERSOSIM_TOKENIZER_CACHE="$WORK/tokenizer"
-export PERSOSIM_MODEL_CACHE="$WORK/models"
+export PERSOSIM_LLM_CONFIG_DIR="$PERSOSIM_WORK/config"
+export PERSOSIM_OUTPUT_ROOT="$PERSOSIM_WORK/outputs"
+export PERSOSIM_NATIVE_OUTPUT_ROOT="$PERSOSIM_WORK/native-outputs"
+export PERSOSIM_TOKENIZER_CACHE="$PERSOSIM_WORK/tokenizer"
+export PERSOSIM_MODEL_CACHE="$PERSOSIM_WORK/models"
 python3 -B setup_runtime.py --install-core --skip-check
 python3 -B setup_runtime.py --prepare-tokenizer
 python3 -B setup_runtime.py --check-only --inputs "$PERSOSIM_DATA_DIR"
+CORE_PY=.venv/bin/python
 ```
 
-For an existing environment, use
-`python -m pip install -r requirements/core-lock.txt -e .` for the pinned core
-profile. `python -m pip install -e .` uses the broader lower-bound runtime
-requirements. `setup_runtime.py --check-only` performs no pip, downloads or
-cache creation. `--core-venv` selects another prepared environment. The public
-runtime does not install or require our project test suite.
+An existing environment can install the pinned core with
+`python -m pip install -r requirements/core-lock.txt -e .`.
 
-Tokenizer preparation provisions both public tables:
+## API configuration
 
-- `o200k_base` for exact visible-memory budgets;
-- `cl100k_base`, required implicitly by LLMLingua in StructMem/LightMem.
+Copy [api.example.md](configs/llm/api.example.md) to
+`$PERSOSIM_LLM_CONFIG_DIR/api.md`, then set the key and base-URL environment
+variables named in each section.
 
-On restricted networks, supply them explicitly:
+| Role | API key environment variable |
+| --- | --- |
+| Tested assistant | `PERSONSIM_AGENT_API_KEY` |
+| User simulator | `PERSONSIM_SIMULATOR_API_KEY` |
+| Primary and secondary evaluators | `PERSONSIM_JUDGE_API_KEY` |
+| Transcript embedding | `PERSONSIM_EMBEDDING_API_KEY` |
+| Native memory updates | `PERSONSIM_MEMORY_API_KEY` |
 
 ```sh
-python3 -B setup_runtime.py --prepare-tokenizer --tokenizer-file /external/o200k_base.tiktoken --cl100k-tokenizer-file /external/cl100k_base.tiktoken
+mkdir -p "$PERSOSIM_LLM_CONFIG_DIR"
+cp configs/llm/api.example.md "$PERSOSIM_LLM_CONFIG_DIR/api.md"
+chmod 600 "$PERSOSIM_LLM_CONFIG_DIR/api.md"
+API_CONFIG="$PERSOSIM_LLM_CONFIG_DIR/api.md"
 ```
 
-Native runtime environments and resource preparation are documented in
-[EVAL_RUNTIME](docs/EVAL_RUNTIME.md). Public model revisions and required files
-are fixed in `requirements/model-resources.json`.
+LLM models are selected by runner options. The native memory-update model is
+configured by each adapter; its API section selects credentials only.
 
-## Staged execution
+## Running experiments
 
-Use the staged commands in [EVAL_RUNTIME](docs/EVAL_RUNTIME.md):
+The following pipeline runs Lifelong, judges its interactions, and uses passing
+interactions as the source bank for Scaling. Set `MODEL_SLUG` to a model in
+[PAPER_MODELS](src/personsim_eval/phase1_campaign.py). These commands call the
+configured model APIs.
 
-- core: Lifelong → post-hoc → model artifacts → **filter_scaling_source.py** →
-  K=2 preflight/workspace → Scaling → post-hoc → strict final aggregation;
-- native: Lifelong → post-hoc → frozen population/qualification → native K=2
-  preflight → Scaling with **`--scaling-preflight`** → post-hoc with the same
-  preflight and qualified pool.
+```sh
+MODEL_SLUG=deepseek_v4_flash
+PHASE="$PERSOSIM_OUTPUT_ROOT/lifelong"
+SOURCE="$PERSOSIM_OUTPUT_ROOT/qualified-source/$MODEL_SLUG"
+PREFLIGHT="$PERSOSIM_OUTPUT_ROOT/scaling-preflight/$MODEL_SLUG-k2.json"
+SCALING="$PERSOSIM_OUTPUT_ROOT/scaling/$MODEL_SLUG-k2"
+"$CORE_PY" -B scripts/run_lifelong_phase1_campaign.py --profile paper --phase-root "$PHASE" --model "$MODEL_SLUG" --api-config "$API_CONFIG" --run-only
+"$CORE_PY" -B scripts/run_posthoc.py --root "$PHASE/models/$MODEL_SLUG" --api-config "$API_CONFIG"
+"$CORE_PY" -B scripts/build_model_artifacts.py --model-dir "$PHASE/models/$MODEL_SLUG"
+"$CORE_PY" -B scripts/filter_scaling_source.py --source-model-dir "$PHASE/models/$MODEL_SLUG" --output-root "$SOURCE" --filter evaluator-pass
+"$CORE_PY" -B scripts/prepare_population_k2_scaling.py --model-dir "$SOURCE" --source-protocol "$PHASE/formal_protocol.json" --output "$PREFLIGHT"
+"$CORE_PY" -B scripts/initialize_scaling_k_workspace.py --preflight "$PREFLIGHT" --experiment-root "$SCALING"
+"$CORE_PY" -B scripts/run_scaling_k_campaign.py --experiment-root "$SCALING" --api-config "$API_CONFIG" --user-simulator-model dashscope.deepseek-v4.1-flash-1017 --recent-token-budget 2048 --tested-agent-max-output-tokens 8192 --run-only
+"$CORE_PY" -B scripts/run_posthoc.py --root "$SCALING/conditions" --api-config "$API_CONFIG"
+"$CORE_PY" -B scripts/run_scaling_k_campaign.py --experiment-root "$SCALING" --api-config "$API_CONFIG" --user-simulator-model dashscope.deepseek-v4.1-flash-1017 --recent-token-budget 2048 --tested-agent-max-output-tokens 8192
+```
 
-Formal native K=2 construction requires a valid preflight and rejects pool,
-model, route, evaluation, target, or hash drift before opening a backend.
-Post-hoc judging and native summaries revalidate the actual frozen preflight
-and qualified pool rather than trusting metadata hashes. A successful
-interaction phase alone never establishes final completion.
+Use new output directories when changing inputs or models. Keep settings and
+source banks fixed on resume. The last Scaling command aggregates judged
+results; completion requires a current judgment for every expected task.
 
-Additional references:
+[run_reference_history.py](scripts/run_reference_history.py) provides `prefix`
+and `continue` commands for reference-history experiments; use each command's
+`--help` for its required arguments.
 
-- [Scaling peer-memory contract](docs/scaling_peer_memory_contract.md)
-- [Experiment and execution map](docs/REPRODUCIBILITY.md)
-- [Third-party provenance](docs/THIRD_PARTY.md)
-- Native systems: [Mem0](memory_agent/mem0/README.md),
-  [A-Mem](memory_agent/a_mem/README.md),
-  [StructMem](memory_agent/structmem/README.md),
-  [LightMem](memory_agent/lightmem/README.md)
+Native setup: [Mem0](memory_agent/mem0/README.md),
+[A-Mem](memory_agent/a_mem/README.md),
+[StructMem](memory_agent/structmem/README.md), and
+[LightMem](memory_agent/lightmem/README.md). Native Scaling requires a frozen,
+qualified population pool and the preflight produced by
+[prepare_scaling_k2.py](memory_agent/integration/scripts/prepare_scaling_k2.py);
+pass it to the native runner with `--scaling-preflight`.
 
 ## License and citation
 
-PersoSim-owned code and the five bundled inputs retain the root
-[MIT license](LICENSE). Vendor components retain their own licenses. The local
-LightMem license-metadata correction and provenance limits are documented in
-[THIRD_PARTY](docs/THIRD_PARTY.md). Citation metadata is in
-[CITATION.cff](CITATION.cff) and intentionally identifies only
-**PersoSim contributors** for double-blind review.
+PersoSim code and bundled inputs use the [MIT license](LICENSE).
+Vendor code, installed dependencies, and downloaded models retain their own
+licenses. Native source is locally adapted from the linked upstream projects.
+The tiktoken adaptation retains its [MIT notice](licenses/tiktoken-LICENSE.txt).
+Citation metadata is in [CITATION.cff](CITATION.cff).

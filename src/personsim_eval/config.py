@@ -98,7 +98,7 @@ def resolve_api_credentials(
     values: dict[str, Any],
     overrides: dict[str, Any] | None = None,
     *,
-    api_key_envs: tuple[str, ...] = ("CHATANYWHERE_API_KEY", "OPENAI_API_KEY"),
+    api_key_envs: tuple[str, ...] = ("OPENAI_API_KEY",),
     base_url_envs: tuple[str, ...] = ("OPENAI_BASE_URL",),
 ) -> tuple[str | None, str | None]:
     """Resolve explicit overrides, named environment bindings, then defaults."""
@@ -198,6 +198,18 @@ def load_role_settings(
             **base_role_values,
             **model_values,
         }
+        # Explicit role credentials take precedence over shared/provider routes.
+        explicit_credentials: set[str] = set()
+        for section_name in (role, role.replace("_", "-")):
+            section = parsed.get(section_name, {})
+            for field in ("api_key", "base_url"):
+                keys = (field, field + "_env")
+                if any(key in section for key in keys):
+                    explicit_credentials.add(field)
+                    for key in keys:
+                        role_values.pop(key, None)
+                        if key in section:
+                            role_values[key] = section[key]
         if _use_fallback_api(role_overrides):
             fallback_key = role_values.get("fallback_api_key")
             fallback_base_url = role_values.get("fallback_base_url")
@@ -227,7 +239,11 @@ def load_role_settings(
         )
         if isinstance(response_format_json, str):
             response_format_json = response_format_json.strip().lower() in {"1", "true", "yes", "on"}
-        api_key, base_url = resolve_api_credentials(role_values, role_overrides)
+        api_key, base_url = resolve_api_credentials(
+            role_values, role_overrides,
+            api_key_envs=() if "api_key" in explicit_credentials else ("OPENAI_API_KEY",),
+            base_url_envs=() if "base_url" in explicit_credentials else ("OPENAI_BASE_URL",),
+        )
 
         settings[role] = RoleSettings(
             role=role,
@@ -252,10 +268,7 @@ def load_embedding_settings(
 ) -> EmbeddingSettings:
     overrides = overrides or {}
     parsed = _selected_config(config_dir, config_path, parsed_config)
-    # A dedicated embedding section can override the existing OpenAI-compatible
-    # generation route. The local configuration currently stores provider
-    # credentials only under generation, so use that route when no embedding
-    # section is present.
+    # A dedicated embedding section overrides shared generation credentials.
     generation_values = parsed.get("generation", {})
     embedding_values = parsed.get("embedding", {})
     values = {
@@ -263,6 +276,15 @@ def load_embedding_settings(
         **generation_values,
         **embedding_values,
     }
+    explicit_credentials: set[str] = set()
+    for field in ("api_key", "base_url"):
+        keys = (field, field + "_env")
+        if any(key in embedding_values for key in keys):
+            explicit_credentials.add(field)
+            for key in keys:
+                values.pop(key, None)
+                if key in embedding_values:
+                    values[key] = embedding_values[key]
     model = str(
         overrides.get("model")
         or embedding_values.get("model")
@@ -274,8 +296,8 @@ def load_embedding_settings(
     dimensions = int(dimensions_value) if dimensions_value not in {None, ""} else None
     api_key, base_url = resolve_api_credentials(
         values, overrides,
-        api_key_envs=("PERSONSIM_EMBEDDING_API_KEY",),
-        base_url_envs=("PERSONSIM_EMBEDDING_BASE_URL",),
+        api_key_envs=() if "api_key" in explicit_credentials else ("PERSONSIM_EMBEDDING_API_KEY",),
+        base_url_envs=() if "base_url" in explicit_credentials else ("PERSONSIM_EMBEDDING_BASE_URL",),
     )
     return EmbeddingSettings(
         model=model,
