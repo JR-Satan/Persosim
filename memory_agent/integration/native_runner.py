@@ -52,6 +52,8 @@ NATIVE_MEMORY_TOKEN_BUDGET = (
 NATIVE_MEMORY_BUDGET_SCOPE = (
     "recent transcript plus independent native older-memory pool"
 )
+NATIVE_MEMORY_PROTOCOL_ID = "native_independent_recent_older_v4"
+NATIVE_SIMULATOR_CONTINUITY_PROTOCOL_ID = "transcript_independent_recent_older_v1"
 SCALING_PEER_QUERY_BUILDER_SHA256 = "sha256:" + hashlib.sha256(
     b"canonical request + visible attachment + cumulative natural target-user turns"
 ).hexdigest()
@@ -121,6 +123,16 @@ class NativeLifelineRunner(AggregateLifelineRunner):
         if native_adapter.persona_id != config.persona_id:
             raise ValueError("native adapter persona differs from runner persona")
         self.native_adapter = native_adapter
+        if config.recent_token_budget is not None:
+            transcript_store = getattr(self.memory_store, "transcript_store", None)
+            if (
+                config.recent_token_budget != NATIVE_RECENT_MEMORY_TOKEN_BUDGET
+                or getattr(transcript_store, "recent_token_budget", None)
+                != NATIVE_RECENT_MEMORY_TOKEN_BUDGET
+                or getattr(transcript_store, "token_budget", None)
+                != NATIVE_OLDER_MEMORY_TOKEN_BUDGET
+            ):
+                raise ValueError("new native runs require independent simulator recent/older budgets")
         self._active_native_retrievals: list[dict[str, Any]] = []
 
     def _peer_candidates(
@@ -319,6 +331,16 @@ class NativeLifelineRunner(AggregateLifelineRunner):
         value["tested_agent_prompt_sha256"] = COMMON_TESTED_AGENT_PROMPT_SHA256
         value["retrieval_query_builder_id"] = RETRIEVAL_QUERY_BUILDER_ID
         value["retrieval_query_builder_sha256"] = RETRIEVAL_QUERY_BUILDER_SHA256
+        if self.config.recent_token_budget is not None:
+            value.update({
+                "native_protocol": NATIVE_MEMORY_PROTOCOL_ID,
+                "memory_protocol_id": NATIVE_MEMORY_PROTOCOL_ID,
+                "simulator_continuity_protocol_id": NATIVE_SIMULATOR_CONTINUITY_PROTOCOL_ID,
+                "simulator_recent_memory_token_budget": NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
+                "simulator_older_memory_token_budget": NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+                "simulator_memory_token_budget": NATIVE_MEMORY_TOKEN_BUDGET,
+                "simulator_memory_budget_scope": "independent recent and older transcript pools",
+            })
         # User-approved split accounting for every native setting: recent plus
         # an independent older 2048-token pool. Peer examples remain separate.
         value.update({
@@ -378,6 +400,11 @@ class NativeLifelineRunner(AggregateLifelineRunner):
             "setting",
             "memory_system",
             "native_protocol",
+            "simulator_continuity_protocol_id",
+            "simulator_recent_memory_token_budget",
+            "simulator_older_memory_token_budget",
+            "simulator_memory_token_budget",
+            "simulator_memory_budget_scope",
             "recent_memory_token_budget",
             "older_memory_token_budget",
             "memory_token_budget",
@@ -470,6 +497,8 @@ class NativeScalingRunner(NativeLifelineRunner):
             if peer_pool.memory_system != self.native_adapter.memory_system:
                 raise ValueError("Scaling peer pool belongs to another memory system")
             if config.peer_k == 2:
+                if config.recent_token_budget != NATIVE_RECENT_MEMORY_TOKEN_BUDGET:
+                    raise ValueError("native Scaling K=2 requires the new simulator continuity protocol")
                 # Local import avoids the preflight/native-runner constants cycle.
                 from .scaling_preflight import revalidate_scaling_preflight
 

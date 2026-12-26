@@ -101,12 +101,20 @@ class StructMemAdapter(LightMemoryNativeAdapter):
             payload = hit.get("payload") or {}
             if not isinstance(payload, dict):
                 raise ValueError("StructMem summary payload must be an object")
-            entry_ids = [
-                str(value)
-                for key in ("covered_entry_ids", "seed_entry_ids")
-                for value in (payload.get(key) or [])
-            ]
-            resolved = [provenance[entry_id] for entry_id in entry_ids if entry_id in provenance]
+            entry_ids = []
+            for key in ("covered_entry_ids", "seed_entry_ids"):
+                values = payload.get(key)
+                if values is None:
+                    continue
+                if not isinstance(values, list) or any(
+                    not isinstance(value, (str, int)) or isinstance(value, bool)
+                    or not str(value).strip() for value in values
+                ):
+                    raise ValueError(f"StructMem summary has invalid {key}")
+                entry_ids.extend(str(value) for value in values)
+            if any(entry_id not in provenance for entry_id in entry_ids):
+                raise ValueError("StructMem summary contains unresolved entry provenance")
+            resolved = [provenance[entry_id] for entry_id in entry_ids]
             users = {user_id for user_id, _, _ in resolved}
             if users and users != {self.persona_id}:
                 raise ValueError("StructMem summary contains another persona")

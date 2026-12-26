@@ -60751,7 +60751,7 @@
             "text": "I want to avoid having the Roth IRA auto-transfer and the 401k rebalance happen at the same time so my accounts stay organized."
           },
           "request": {
-            "text": "I’m trying to sort out a timing conflict in my finances, because my Roth IRA auto-transfer date seems to overlap with when I rebalanced my 401k. I also rebalanced the 401k to include a low-cost S&P 500 index fund alongside the target-date fund, so I want to make sure the two actions don’t step on each other."
+            "text": "I’m trying to sort out a timing conflict in my finances, because my Roth IRA auto-transfer date seems to overlap with when I rebalanced my 401k. I want to make sure the two actions don’t step on each other."
           },
           "task_index": 38,
           "task_key": {
@@ -100210,7 +100210,7 @@
             "text": "Determine which snack I switched to by using the spending clue and resolve the ambiguity between bulk crackers and bulk pretzels."
           },
           "request": {
-            "text": "I’m trying to remember whether I switched to bulk crackers or bulk pretzels for snacks. I know my weekly spending dropped to about $3, so I want to figure out which one I ended up buying."
+            "text": "I’m trying to remember whether I switched to bulk crackers or bulk pretzels for snacks, so I want to figure out which one I ended up buying."
           },
           "task_index": 44,
           "task_key": {

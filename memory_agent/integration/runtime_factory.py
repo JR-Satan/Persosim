@@ -25,6 +25,8 @@ from .qualification import (
 )
 from .ledger import TaskLedger
 from .native_runner import (
+    NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+    NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
     NativeLifelineRunner,
     NativeScalingRunConfig,
     NativeScalingRunner,
@@ -307,6 +309,8 @@ def build_condition_resources(
     transcript = EmbeddingTranscriptMemoryStore(
         client=embedding_client or OpenAICompatibleEmbeddingClient(),
         settings=resolved_embedding,
+        token_budget=NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+        recent_token_budget=NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
     )
     pool: PopulationPoolManager | None = None
     adapter = create_adapter(
@@ -339,6 +343,7 @@ def build_condition_resources(
             "task_ids": tuple(task_ids),
             "live": live,
             "resume": resume,
+            "recent_token_budget": NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
             "evaluation_strategy": evaluation_strategy,
             "defer_evaluation": defer_evaluation,
             "evaluator_secondary_model": (

@@ -19,6 +19,26 @@ PHASE1_MODELS = {
     "claude_haiku_4_5": "claude-haiku-4-5-20251001",
 }
 
+# Keep the legacy slug/model binding unchanged for compatible resumes.
+PAPER_MODELS = {
+    "deepseek_v4_flash": "dashscope.deepseek-v4.1-flash-1017",
+    "gpt_5_4_mini": "gpt-5.4-mini",
+    "gemini_3_6_flash": "gemini-3.6-flash",
+    "claude_haiku_4_5": "claude-haiku-4-5-20251001",
+}
+
+
+def campaign_profile(name: str) -> dict[str, Any]:
+    if name == "paper":
+        return {"models": dict(PAPER_MODELS), "recent_token_budget": 2048,
+                "tested_agent_max_output_tokens": 8192,
+                "user_simulator_model": "dashscope.deepseek-v4.1-flash-1017"}
+    if name == "legacy":
+        return {"models": dict(PHASE1_MODELS), "recent_token_budget": None,
+                "tested_agent_max_output_tokens": 4096,
+                "user_simulator_model": "gpt-4o-mini"}
+    raise ValueError(f"unknown campaign profile: {name}")
+
 FAILURE_FLAGS = (
     "task_requirement_missing",
     "memory_or_continuity_error",

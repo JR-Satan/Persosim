@@ -393,12 +393,6 @@ def _build_posthoc_summary(
     summary["posthoc_judging_sha256"] = judging_hash
     summary["evaluation_deferred"] = False
     summary["evaluated_task_count"] = len(evaluated)
-    summary["evaluator_pass_rate"] = (
-        sum(row["evaluation"].get("pass") is True for row in evaluated)
-        / len(evaluated)
-        if evaluated
-        else None
-    )
     summary["failed_task_ids"] = list(unresolved_task_ids)
     summary["recovered_task_ids"] = list(recovered_task_ids)
     summary["missing_input_task_ids"] = list(missing_input_task_ids)

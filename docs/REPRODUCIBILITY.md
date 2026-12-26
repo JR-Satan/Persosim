@@ -1,6 +1,6 @@
 # Experiment and execution map
 
-This map records the executable Lifelong and Scaling K=2 stages, their input
+This map records the executable reference-history, Lifelong and Scaling K=2 stages, their input
 identities, and their completion artifacts. All reported scores must come from
 actual model runs; the bundled benchmark contains the formal evaluation inputs.
 
@@ -22,17 +22,22 @@ manifest, but are reviewed separately from the five hash-bound bundled files.
 
 ## Core model conditions
 
-The frozen model identities are in `src/personsim_eval/phase1_campaign.py`:
+The paper model identities (`PAPER_MODELS`, `--profile paper`) are in
+`src/personsim_eval/phase1_campaign.py`:
 
 | Condition slug | Tested model |
 | --- | --- |
 | `deepseek_v4_flash` | `dashscope.deepseek-v4.1-flash-1017` |
 | `gpt_5_4_mini` | `gpt-5.4-mini` |
-| `gemini_3_flash` | `gemini-3-flash-preview` |
+| `gemini_3_6_flash` | `gemini-3.6-flash` |
 | `claude_haiku_4_5` | `claude-haiku-4-5-20251001` |
 
 Use the source constants as the authority. Selecting a subset changes scheduled
-work, not the model identities. Native memory conditions are `mem0`, `a_mem`,
+work, not the model identities. The separate default `legacy` profile retains
+`gemini_3_flash` → `gemini-3-flash-preview`, shared2048 self memory and cap4096
+for compatible resumes. The paper profile freezes DS simulation/judging,
+Kimi secondary judging, recent2048/older2048 independent pools and cap8192.
+Native memory conditions are `mem0`, `a_mem`,
 `structmem`, and `lightmem`; update/embedding identities are in
 `memory_agent/integration/registry.py`.
 
@@ -44,7 +49,9 @@ are in [EVAL_RUNTIME](EVAL_RUNTIME.md).
 | Stage | Entry point | Required completion evidence |
 | --- | --- | --- |
 | Input validation | `scripts/validate_aggregate_runtime.py`, `preflight_all_lifelines.py` | Strict identity/order/authority/dependency validation, zero model calls |
-| Lifelong interaction | `run_lifelong_phase1_campaign.py --run-only` | Per-user interactions, frozen inputs and memory artifacts; 20×50 tasks per selected model |
+| Reference generation | `run_reference_history.py prefix` | Complete Tasks1–25, exact transcript/memory/embedding provenance and immutable `reference_seal.json` |
+| Reference continuation | `run_reference_history.py continue`, then `run_posthoc.py` on target root | Tasks26–50 only; frozen reference source, target-only interaction/judgment artifacts |
+| Lifelong interaction | `run_lifelong_phase1_campaign.py --profile paper --run-only` | Per-user interactions, frozen inputs and memory artifacts; 20×50 tasks per selected model |
 | Lifelong judging | `run_posthoc.py` | Complete current judgments with matching input/judge-policy bindings |
 | Model artifacts | `build_model_artifacts.py` | Complete model summary and memory bank/index |
 | **Source filtering** | **`filter_scaling_source.py --filter evaluator-pass`** | A new source bank with explicit filter identity, source provenance and hashes; `--filter none` is a deliberately different unfiltered experiment |
@@ -64,7 +71,11 @@ filter or protocol.
 Native execution uses its own qualified population and preflight, not the core
 workspace format. `integration/scripts/prepare_scaling_k2.py` freezes the actual
 model/route bindings, qualified-pool hash, full target/candidate inventory and
-K=2. Every formal native K=2 condition receives that preflight through
+K=2. New preflights additionally bind the source Lifelong run-config hashes,
+tested/simulator/evaluator models, completion settings and simulator dual-pool
+identity. Source and target must match these execution settings; incompatible
+historical sources are rejected rather than silently upgraded.
+Every formal native K=2 condition receives that preflight through
 `--scaling-preflight`; construction rejects missing, stale, or mismatched
 bindings before opening a native backend. The preflight SHA-256 is part of the
 run configuration and resume checks. Post-hoc judging and native summaries also

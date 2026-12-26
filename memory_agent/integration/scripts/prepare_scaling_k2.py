@@ -34,6 +34,7 @@ from integration.qualification import (  # noqa: E402
     PROVENANCE_POLICY_ID,
     QUALIFICATION_FILTER_ID,
     qualified_task_ids_by_user,
+    qualified_source_execution_contract,
     verify_qualified_population_manifest,
 )
 from integration.scaling_preflight import (  # noqa: E402
@@ -42,6 +43,7 @@ from integration.scaling_preflight import (  # noqa: E402
     NATIVE_SCALING_PREFLIGHT_STATUS,
     native_scaling_execution_contract,
     scaling_preflight_sha256,
+    validate_source_target_execution,
 )
 from personsim_eval.fair_memory_protocol import LONG_TERM_MEMORY_TOKEN_BUDGET  # noqa: E402
 from personsim_eval.runtime_prompts import (  # noqa: E402
@@ -104,6 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         evaluation_strategy=args.evaluation_strategy,
         secondary_evaluator_model=args.secondary_evaluator_model,
     )
+    source_execution = qualified_source_execution_contract(qualified)
+    validate_source_target_execution(
+        source_execution=source_execution, target_execution=execution
+    )
     preflight = {
         "schema_version": NATIVE_SCALING_PREFLIGHT_SCHEMA_VERSION,
         "status": NATIVE_SCALING_PREFLIGHT_STATUS,
@@ -117,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
             "eligible_task_count": qualified["eligible_task_count"],
         },
         **execution,
+        "source_lifelong_execution": source_execution,
         "condition": {
             "condition_id": "all_user_k_2",
             "candidate_mode": "all_user",

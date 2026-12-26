@@ -48,6 +48,8 @@ from personsim_eval.models import EmbeddingSettings, RoleSettings  # noqa: E402
 from personsim_eval.shared_slots import SharedSlotPool  # noqa: E402
 from personsim_eval.phase1_campaign import (  # noqa: E402
     PHASE1_MODELS,
+    PAPER_MODELS,
+    campaign_profile,
     build_model_artifacts,
     file_sha256,
     persona_run_complete,
@@ -1027,7 +1029,10 @@ def _run_model_condition(
 
 
 def main(argv: list[str] | None = None) -> int:
+    global PHASE1_MODELS
     parser = argparse.ArgumentParser(description="Run the formal four-model Lifelong Phase-1 campaign")
+    parser.add_argument("--profile", choices=("legacy", "paper"), default="legacy",
+                        help="Paper: current model axis, DS simulator, recent/older 2048+2048, cap 8192; use a fresh root.")
     parser.add_argument(
         "--phase-root",
         type=Path,
@@ -1037,7 +1042,7 @@ def main(argv: list[str] | None = None) -> int:
         "--model",
         action="append",
         dest="models",
-        choices=tuple(PHASE1_MODELS),
+        choices=tuple(dict.fromkeys((*campaign_profile("legacy")["models"], *PAPER_MODELS))),
         help="Repeat to run a subset; default runs all four in frozen order.",
     )
     parser.add_argument(
@@ -1079,7 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--persona-concurrency", type=int, default=PERSONA_CONCURRENCY, choices=range(1, 21))
     parser.add_argument("--recent-token-budget", type=int, default=None,
                         help="Opt-in independent recent allowance; older keeps 2048; use a fresh root.")
-    parser.add_argument("--tested-agent-max-output-tokens", type=int, default=4096,
+    parser.add_argument("--tested-agent-max-output-tokens", type=int, default=None,
                         help="Completion cap including provider hidden reasoning; new protocol only.")
     parser.add_argument("--pro-concurrency", type=int, default=20)
     parser.add_argument(
@@ -1112,7 +1117,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--user-simulator-model",
-        default="gpt-4o-mini",
+        default=None,
         choices=(
             "gpt-4o-mini",
             "deepseek-v4-pro",
@@ -1148,6 +1153,23 @@ def main(argv: list[str] | None = None) -> int:
         help="Repeat to exclude a persona only from one tested-model condition.",
     )
     args = parser.parse_args(argv)
+    profile = campaign_profile(args.profile)
+    PHASE1_MODELS = profile["models"]
+    for name in ("recent_token_budget", "tested_agent_max_output_tokens", "user_simulator_model"):
+        supplied = getattr(args, name)
+        expected = profile[name]
+        if args.profile == "paper" and supplied is not None and supplied != expected:
+            parser.error(f"--{name.replace('_', '-')} conflicts with the paper profile")
+        if supplied is None:
+            setattr(args, name, expected)
+    if args.models and any(slug not in PHASE1_MODELS for slug in args.models):
+        parser.error("--model does not belong to the selected profile")
+    if args.profile == "paper" and (
+        args.evaluator_model != "dashscope.deepseek-v4.1-flash-1017"
+        or args.secondary_evaluator_model != "dashscope.kimi-k3.1-pro"
+        or args.evaluation_strategy != "2plus1"
+    ):
+        parser.error("paper profile requires the DS/Kimi 2plus1 evaluator protocol")
     if args.recent_token_budget is not None and args.recent_token_budget < 1:
         parser.error("--recent-token-budget must be positive")
     if args.tested_agent_max_output_tokens < 1:

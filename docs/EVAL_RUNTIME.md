@@ -80,10 +80,39 @@ Do not mix offline and live modes in one output root.
 
 ## Staged core reproduction
 
+### RQ1 reference histories
+
+`scripts/run_reference_history.py` generates Tasks1–25 once and continues a
+tested assistant on Tasks26–50. It uses independent recent2048/older2048 pools,
+cap8192 and deferred DS/Kimi judging. Each command handles one user/model pair;
+repeat over the intended user inventory. Reference conditions are
+`qwen4_max`/`qwen4-max`, `kimi_k3_1_pro`/`dashscope.kimi-k3.1-pro`, and
+`glm_5_3`/`dashscope.glm-5.3`. Configure their authorized provider routes in the
+external API file. Omitting `--live` performs a read-only, zero-call preflight.
+
+```sh
+"$CORE_PY" -B scripts/run_reference_history.py prefix --reference-id "$REFERENCE_ID" --reference-model "$REFERENCE_MODEL" --persona-id "$PERSONA_ID" --output-root "$REFERENCE_ROOT" --run-id "$REFERENCE_RUN" --api-config "$API_CONFIG" --live
+"$CORE_PY" -B scripts/run_reference_history.py continue --reference-id "$REFERENCE_ID" --reference-dir "$REFERENCE_ROOT/$REFERENCE_RUN" --tested-agent-model "$TESTED_MODEL" --persona-id "$PERSONA_ID" --output-root "$TARGET_ROOT" --run-id "$TARGET_RUN" --api-config "$API_CONFIG" --live
+"$CORE_PY" -B scripts/run_posthoc.py --root "$TARGET_ROOT" --api-config "$API_CONFIG"
+```
+
+Set the variables to distinct new output directories and safe run names.
+Prefix defaults to task-end25 and continuation to task-end50. `--task-end`
+can bound a first run within the phase; `--resume` extends the ordered horizon
+without replaying completed tasks. A reference seal is created only after all
+25 complete natural interactions and matching memory/embedding artifacts exist.
+Failed but completed reference interactions remain memory. Target files contain
+only Tasks26–50; reference evaluations are never imported into target memory or
+rejudged. Data, source-file hashes, models and execution-code provenance are
+checked on reuse/resume. Existing private prefixes need explicit schema
+conversion and validation; this entry point does not silently import them.
+
+### Lifelong and Scaling
+
 Read [API configuration in the main README](../README.md#api-configuration)
 before choosing Lifelong/Scaling role models and routes.
 
-Set `CORE_PY=.venv/bin/python`, `MODEL_SLUG` to a key of `PHASE1_MODELS` in
+Set `CORE_PY=.venv/bin/python`, `MODEL_SLUG` to a key of `PAPER_MODELS` in
 `src/personsim_eval/phase1_campaign.py`, and `API_CONFIG` to an external private
 configuration file. Do not put API keys in shell arguments. Use a **new** output
 root for a new data release or protocol. These commands are live unless an
@@ -96,7 +125,7 @@ PREFLIGHT="$PERSOSIM_OUTPUT_ROOT/scaling-preflight/$MODEL_SLUG-k2.json"
 SCALING="$PERSOSIM_OUTPUT_ROOT/scaling/$MODEL_SLUG-k2"
 "$CORE_PY" -B scripts/validate_aggregate_runtime.py --dataset 20user
 "$CORE_PY" -B scripts/preflight_all_lifelines.py
-"$CORE_PY" -B scripts/run_lifelong_phase1_campaign.py --phase-root "$PHASE" --model "$MODEL_SLUG" --api-config "$API_CONFIG" --run-only
+"$CORE_PY" -B scripts/run_lifelong_phase1_campaign.py --profile paper --phase-root "$PHASE" --model "$MODEL_SLUG" --api-config "$API_CONFIG" --run-only
 "$CORE_PY" -B scripts/run_posthoc.py --root "$PHASE/models/$MODEL_SLUG" --api-config "$API_CONFIG"
 "$CORE_PY" -B scripts/build_model_artifacts.py --model-dir "$PHASE/models/$MODEL_SLUG"
 "$CORE_PY" -B scripts/filter_scaling_source.py --source-model-dir "$PHASE/models/$MODEL_SLUG" --output-root "$SOURCE" --filter evaluator-pass
@@ -120,7 +149,11 @@ to that subset and its shared simulator/judge/embedding services, initialized
 from the first selected condition. The default condition discovers `api.local.md`;
 non-default conditions discover `api.external.local.md`. An explicit
 `--api-config` bypasses that discovery. Selection does **not** rewrite the frozen
-four-model identities. The current K=2 producer inherits the source evaluator,
+profile model identities. The paper profile uses `gemini_3_6_flash` →
+`gemini-3.6-flash`, DS as simulator, recent2048/older2048 independent pools and
+tested-agent cap8192. The unchanged legacy `gemini_3_flash` binding remains
+`gemini-3-flash-preview`; it must not be relabeled in an existing root.
+The current K=2 producer inherits the source evaluator,
 secondary evaluator, voting policy, and applicable execution settings from the
 explicit source protocol; never infer it from an unrelated output directory.
 
@@ -148,20 +181,21 @@ distinct; do not reuse an existing protocol/root after a configuration change.
 
 ## Frozen settings and evidence
 
-The core campaign defaults are unchanged:
+The legacy core campaign defaults are unchanged. Select `--profile paper` for
+the published paper model axis and independent-memory configuration:
 
 | Role or boundary | Completion cap | Timeout | Transport retries |
 | --- | ---: | ---: | ---: |
-| Tested agent | 4096 tokens | 240 s | 1 |
+| Tested agent (paper / legacy) | 8192 / 4096 tokens | 240 s | 1 |
 | User simulator | 2048 tokens | 90 s | 3 |
 | Campaign evaluator | 32768 tokens | 180 s | 2 |
 | Separate post-hoc evaluator | 32768 tokens | 180 s | 3 |
 | Transcript embedding | configured model | 90 s | 4 |
 
 All campaign role temperatures are **0.0**. Completion caps include provider
-hidden reasoning where applicable; they are not memory allowances. The default
-user simulator and four tested models remain the identifiers in the retained
-source. Native routing has its **own retained caps and retries** (including the
+hidden reasoning where applicable; they are not memory allowances. The paper
+simulator is `dashscope.deepseek-v4.1-flash-1017`; the legacy simulator remains
+`gpt-4o-mini`. Native routing has its **own retained caps and retries** (including the
 8192-token tested-agent cap and transport retry ceiling 4); do not transplant
 core settings into it. Native update/embedding identities are in
 `integration.registry.SYSTEM_RELEASES` and the per-system READMEs.
@@ -176,17 +210,21 @@ remain 2, or 3 when stale-state checks require it; transport retries and tie-bre
 votes are separate layers. Changing judges, voting, or temperatures requires a
 new root, not reinterpretation of an existing run.
 
-Core NaiveRAG self memory uses **`memory_vs_naiverag_fair_v3`** with a shared
-**2048-token** visible allowance and Q-short (request plus latest target-user
-utterance) for self retrieval. Native self memory instead uses **2048 tokens of
+The legacy core NaiveRAG profile uses **`memory_vs_naiverag_fair_v3`** with a shared
+**2048-token** visible allowance. The paper profile uses independent **2048
+recent + 2048 older** pools (`naiverag_independent_recent_older_v4`). Both use
+Q-short (request plus latest target-user utterance) for self retrieval.
+Native self memory uses **2048 tokens of
 recent transcript plus an independent 2048-token older/native pool** (up to 4096
 self-memory tokens). Native candidate-pool size is **50**. Peer examples have an
 independent **2048 tokens per selected source user**; K=2 can therefore add up
 to 4096 peer memory tokens, separate from self memory. Self chronology, source
 filtering, query schedules, packing, and non-authority are specified in the
 [peer-memory contract](scaling_peer_memory_contract.md). Opt-in independent
-recent/older NaiveRAG budgets require a fresh protocol/root; they must not be
-confused with the authoritative native 2048+2048 profile.
+recent/older NaiveRAG budgets require a fresh protocol/root. Revised native
+simulator continuity also uses independent recent2048/older2048 pools and a new
+resume binding; historical shared-pool sources cannot be silently reused under
+that protocol. These code changes do not rewrite historical results.
 
 ## Native lifecycle and recovery
 

@@ -28,6 +28,7 @@ from .qualification import (
     PROVENANCE_POLICY_ID,
     QUALIFICATION_FILTER_ID,
     qualified_task_ids_by_user,
+    qualified_source_execution_contract,
     verify_qualified_population_manifest,
 )
 
@@ -158,7 +159,39 @@ def native_scaling_execution_contract(
         "evaluation_strategy": evaluation_strategy,
         "models": models,
         "route_fingerprints": routes,
+        "completion_settings": {
+            role: {
+                "model": str(role_settings[role].model),
+                "temperature": role_settings[role].temperature,
+                "max_output_tokens": role_settings[role].max_output_tokens,
+                "request_parameter": "max_tokens",
+                "timeout_seconds": role_settings[role].timeout_seconds,
+                "max_retries": role_settings[role].max_retries,
+            }
+            for role in _EXECUTION_ROLES
+        },
+        "embedding_dimensions": embedding_settings.dimensions,
     }
+
+
+def validate_source_target_execution(
+    *, source_execution: dict[str, Any], target_execution: dict[str, Any]
+) -> None:
+    """Keep a completed Lifelong population bound to the tested protocol roles."""
+    for field_name in ("evaluation_strategy", "models", "completion_settings", "embedding_dimensions"):
+        if source_execution.get(field_name) != target_execution.get(field_name):
+            raise ValueError(f"Scaling source/target execution drift: {field_name}")
+
+
+def _validate_source_execution(
+    document: dict[str, Any], qualified: dict[str, Any], target_execution: dict[str, Any]
+) -> None:
+    source_execution = qualified_source_execution_contract(qualified)
+    if document.get("source_lifelong_execution") != source_execution:
+        raise ValueError("Scaling preflight source Lifelong execution binding is missing or drifted")
+    validate_source_target_execution(
+        source_execution=source_execution, target_execution=target_execution
+    )
 
 
 def load_scaling_preflight(path: Path) -> tuple[dict[str, Any], str]:
@@ -262,9 +295,10 @@ def validate_scaling_preflight(
         evaluation_strategy=evaluation_strategy,
         secondary_evaluator_model=secondary_evaluator_model,
     )
-    for field in ("evaluation_strategy", "models", "route_fingerprints"):
+    for field in ("evaluation_strategy", "models", "route_fingerprints", "completion_settings", "embedding_dimensions"):
         if document.get(field) != expected_execution[field]:
             raise ValueError(f"Scaling preflight execution drift: {field}")
+    _validate_source_execution(document, qualified, expected_execution)
 
     self_memory = document.get("self_memory")
     if not isinstance(self_memory, dict):
@@ -510,10 +544,21 @@ def validate_scaling_preflight_artifact(
             "embedding": run_config.get("embedding_model"),
         },
         "route_fingerprints": {role: config_routes.get(role) for role in route_roles},
+        "completion_settings": {
+            role: (run_config.get("completion_settings") or {}).get(role)
+            for role in _EXECUTION_ROLES
+        },
+        "embedding_dimensions": run_config.get("embedding_dimensions"),
     }
-    for field_name in ("evaluation_strategy", "models", "route_fingerprints"):
+    for field_name in ("evaluation_strategy", "models", "route_fingerprints", "completion_settings", "embedding_dimensions"):
         if document.get(field_name) != expected_execution[field_name]:
             raise ValueError(f"Scaling preflight execution drift: {field_name}")
+    _validate_source_execution(document, qualified, expected_execution)
+    source_profile = document["source_lifelong_execution"]["memory_profile"]
+    for field_name, expected in source_profile.items():
+        value = run_config.get(field_name)
+        if value != expected or (type(expected) is int and type(value) is not int):
+            raise ValueError(f"native Scaling K=2 run protocol/budget drift: {field_name}")
     policy = _expected_evaluation_policy(configured_strategy)
     if run_config.get("evaluation_policy") != policy:
         raise ValueError("native Scaling K=2 evaluation policy is missing or drifted")
@@ -596,9 +641,10 @@ def revalidate_scaling_preflight(
         evaluation_strategy=evaluation_strategy,
         secondary_evaluator_model=secondary_evaluator_model,
     )
-    for field_name in ("evaluation_strategy", "models", "route_fingerprints"):
+    for field_name in ("evaluation_strategy", "models", "route_fingerprints", "completion_settings", "embedding_dimensions"):
         if document.get(field_name) != expected_execution[field_name]:
             raise ValueError(f"Scaling preflight execution drift: {field_name}")
+    _validate_source_execution(document, qualified, expected_execution)
     if evaluation_strategy == "2plus1":
         if secondary_evaluator_settings is None:
             raise ValueError("Scaling K=2 requires the approved secondary evaluator settings")

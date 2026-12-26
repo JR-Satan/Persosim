@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import time
+import unicodedata
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -86,6 +87,69 @@ VISIBLE_LITERAL_PATTERN = re.compile(
     r"(?:\s*(?:minutes?|hours?|days?|weeks?|months?|gb|sets?|a\.m\.|p\.m\.|am|pm))?",
     re.IGNORECASE,
 )
+
+_LITERAL_AMOUNT = r"\d+(?:,\d{3})*(?:\.\d+)?"
+_LITERAL_CURRENCIES = {
+    "$": "currencyusd", "dollar": "currencyusd", "dollars": "currencyusd",
+    "us dollar": "currencyusd", "us dollars": "currencyusd", "usd": "currencyusd",
+    "€": "currencyeur", "euro": "currencyeur", "euros": "currencyeur",
+    "eur": "currencyeur", "£": "currencygbp", "pound": "currencygbp",
+    "pounds": "currencygbp", "gbp": "currencygbp",
+}
+_LITERAL_CURRENCY_NAMES = r"us\s+dollars?|dollars?|usd|euros?|eur|pounds?|gbp"
+
+
+def _normalized_literal_tokens(text: str) -> tuple[str, ...]:
+    """Compare concrete literals across currency and punctuation spellings."""
+    text = unicodedata.normalize("NFKC", str(text)).casefold()
+
+    def money(match: re.Match[str]) -> str:
+        currency = " ".join(match.group("currency").split())
+        return f" {match.group('amount')} {_LITERAL_CURRENCIES[currency]} "
+
+    for pattern in (
+        rf"(?<!\w)(?P<currency>[$€£])\s*(?P<amount>{_LITERAL_AMOUNT})(?!\w|[.,]\d)",
+        rf"(?<!\w)(?P<currency>{_LITERAL_CURRENCY_NAMES})\s+(?P<amount>{_LITERAL_AMOUNT})(?!\w|[.,]\d)",
+        rf"(?<!\w)(?P<amount>{_LITERAL_AMOUNT})\s+(?P<currency>{_LITERAL_CURRENCY_NAMES})(?!\w)",
+    ):
+        text = re.sub(pattern, money, text)
+    # Preserve numeric decimal/time separators, but treat Unicode hyphens,
+    # quotes and other punctuation as word boundaries.
+    text = "".join(
+        char
+        if not unicodedata.category(char).startswith(("P", "S"))
+        or (
+            char in ".,:"
+            and index > 0
+            and index + 1 < len(text)
+            and text[index - 1].isdecimal()
+            and text[index + 1].isdecimal()
+        )
+        else " "
+        for index, char in enumerate(text)
+    )
+    tokens = []
+    for token in re.findall(r"\w+(?:[.,:]\d+)*", text):
+        if re.fullmatch(_LITERAL_AMOUNT, token):
+            number = "".join(
+                str(unicodedata.decimal(char)) if char.isdecimal() else char
+                for char in token.replace(",", "")
+            )
+            integer, _, fraction = number.partition(".")
+            token = integer.lstrip("0") or "0"
+            if fraction.rstrip("0"):
+                token += "." + fraction.rstrip("0")
+        tokens.append(token)
+    return tuple(tokens)
+
+
+def _contains_literal(text: str, value: str) -> bool:
+    haystack = _normalized_literal_tokens(text)
+    needle = _normalized_literal_tokens(value)
+    return bool(needle) and any(
+        haystack[index : index + len(needle)] == needle
+        for index in range(len(haystack) - len(needle) + 1)
+    )
 
 
 @dataclass(frozen=True)
@@ -482,14 +546,14 @@ class AggregateLifelineRunner:
                 str(task["attachment"].get("content") or ""),
                 *(str(cue["text"]) for cue in task["cues"]),
             ]
-        ).casefold()
+        )
         values = []
         for fact_id in protected_ids:
             fact = facts.get(fact_id)
             if fact is None:
                 continue
             value = str(fact["value"]).strip()
-            if value and value.casefold() not in visible_text:
+            if value and not _contains_literal(visible_text, value):
                 values.append(value)
         return values
 
@@ -545,11 +609,11 @@ class AggregateLifelineRunner:
                 str(attachment.get("content") or ""),
                 *(str(cue["text"]) for cue in task["cues"]),
             ]
-        ).casefold()
+        )
         return [
             value
             for value in protected_values
-            if value.casefold() not in visible_text
+            if not _contains_literal(visible_text, value)
         ]
 
     @staticmethod
@@ -591,7 +655,7 @@ class AggregateLifelineRunner:
         lowered = message.casefold()
         if any(term in lowered for term in INTERNAL_USER_TERMS):
             return "Remove internal benchmark or schema language."
-        leaked = [value for value in protected_values if value.casefold() in lowered]
+        leaked = [value for value in protected_values if _contains_literal(message, value)]
         if leaked:
             return "Refer to the earlier arrangement indirectly; do not state its hidden value."
         missing = [
@@ -1065,9 +1129,10 @@ class AggregateLifelineRunner:
             responses.extend(vote_responses)
         passes = [evaluation.get("pass") for evaluation in evaluations]
         selected_index: int | None = None
-        if passes[0] is not None and passes[0] == passes[1]:
+        valid_first_votes = all(type(value) is bool for value in passes)
+        if valid_first_votes and passes[0] == passes[1]:
             selected_index = 0
-        else:
+        elif valid_first_votes:
             evaluation, vote_responses = self._evaluate_frozen_input(
                 key=key,
                 evaluator_input=copy.deepcopy(evaluator_input),
@@ -2511,8 +2576,32 @@ class AggregateLifelineRunner:
             result
             for result in results
             if isinstance(result.get("evaluation"), dict)
-            and result["evaluation"].get("pass") is not None
+            and type(result["evaluation"].get("pass")) is bool
         ]
+        selected_ids = set(self.config.task_ids)
+        present_ids = {AggregateLifelineRunner._task_id_of(result) for result in results}
+        resolved_ids = {AggregateLifelineRunner._task_id_of(result) for result in evaluated}
+        missing_task_ids = [
+            task_id for task_id in self.config.task_ids if task_id not in present_ids
+        ]
+        unresolved_task_ids = [
+            task_id for task_id in self.config.task_ids if task_id not in resolved_ids
+        ]
+        evaluation_complete = (
+            bool(selected_ids)
+            and len(results) == len(self.config.task_ids)
+            and present_ids == selected_ids
+            and resolved_ids == selected_ids
+            and len(evaluated) == len(results)
+            and not any(result.get("degraded") is True for result in results)
+            and not any(result["evaluation"].get("degraded") is True for result in results)
+            and (
+                interaction_completed_task_count is None
+                or interaction_completed_task_count == len(self.config.task_ids)
+            )
+        )
+        if status == "complete" and not evaluation_complete:
+            status = "evaluation_incomplete"
         passed = [result for result in evaluated if result["evaluation"]["pass"] is True]
         interactions = [result for result in results if result["interaction_success"]]
         failure_counts: dict[str, int] = {}
@@ -2567,10 +2656,18 @@ class AggregateLifelineRunner:
                 else interaction_completed_task_count
             ),
             "evaluated_task_count": len(evaluated),
+            "evaluation_complete": evaluation_complete,
+            "unresolved_task_ids": unresolved_task_ids,
+            "missing_task_ids": missing_task_ids,
             "degraded_task_count": sum(
                 1 for result in results if result.get("degraded") is True
             ),
-            "evaluator_pass_rate": len(passed) / len(evaluated) if evaluated else None,
+            "evaluator_pass_rate": (
+                len(passed) / len(evaluated) if evaluation_complete else None
+            ),
+            "resolved_evaluator_pass_rate": (
+                len(passed) / len(evaluated) if evaluated else None
+            ),
             "interaction_success_rate": len(interactions) / len(results) if results else None,
             "memory_retrieval": {
                 "memory_check_count": memory_check_count,

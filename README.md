@@ -80,7 +80,11 @@ prepared separately; place caches and run products outside the checkout.
    and condition task has a current boolean judgment. Missing or unresolved
    judgments cannot produce a `complete` workspace.
 
-Core NaiveRAG retains a shared **2048-token** self-memory default. Native self
+The paper reproduction profile (`--profile paper`) uses Gemini 3.6 Flash,
+the DeepSeek simulator, independent **2048 recent + 2048 older** NaiveRAG pools,
+and an **8192-token** tested-agent completion cap. The default `legacy` profile
+retains its original model bindings and shared **2048-token** self memory for
+compatible resumes; it is a separate configuration. Native self
 memory uses **2048 recent-transcript tokens plus an independent 2048-token
 older/native pool**. Each selected peer has a separate **2048-token** allowance.
 All visible budgets use exact tokenization. Models, vote policy, budgets, prompts,
@@ -108,6 +112,9 @@ command arguments. Real-data runs must use explicitly authorized provider routes
 The [field dictionary](docs/DATA_SCHEMA.md) documents runtime, evaluator,
 persona, state, and output fields. [Data licensing](docs/DATA_LICENSE.md) covers
 the five bundled inputs and the separate boundary for custom external data.
+The current input manifest versions two corrected opening requests in the
+100-user release. The 20-user paper inputs and all evaluator requirements retain
+their original bytes. Use a new output root with the updated 100-user inputs.
 
 ## API configuration
 

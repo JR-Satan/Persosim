@@ -299,3 +299,99 @@ def qualified_task_ids_by_user(manifest: dict[str, Any]) -> dict[str, frozenset[
         str(row["persona_id"]): frozenset(str(task_id) for task_id in row["eligible_task_ids"])
         for row in manifest["users"]
     }
+
+
+def qualified_source_execution_contract(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Read execution identities from the already hashed source run configs.
+
+    This is required for a new Scaling preflight, without changing or upgrading
+    the immutable qualified pool. Historical sources that never recorded the
+    independent simulator profile cannot establish the repaired protocol.
+    """
+    from .native_runner import (
+        NATIVE_MEMORY_BUDGET_SCOPE, NATIVE_MEMORY_PROTOCOL_ID,
+        NATIVE_MEMORY_TOKEN_BUDGET, NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+        NATIVE_RECENT_MEMORY_TOKEN_BUDGET, NATIVE_SIMULATOR_CONTINUITY_PROTOCOL_ID,
+    )
+
+    budget_fields = {
+        "native_protocol": NATIVE_MEMORY_PROTOCOL_ID,
+        "memory_protocol_id": NATIVE_MEMORY_PROTOCOL_ID,
+        "recent_memory_token_budget": NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
+        "older_memory_token_budget": NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+        "memory_token_budget": NATIVE_MEMORY_TOKEN_BUDGET,
+        "memory_budget_scope": NATIVE_MEMORY_BUDGET_SCOPE,
+        "simulator_continuity_protocol_id": NATIVE_SIMULATOR_CONTINUITY_PROTOCOL_ID,
+        "simulator_recent_memory_token_budget": NATIVE_RECENT_MEMORY_TOKEN_BUDGET,
+        "simulator_older_memory_token_budget": NATIVE_OLDER_MEMORY_TOKEN_BUDGET,
+        "simulator_memory_token_budget": NATIVE_MEMORY_TOKEN_BUDGET,
+        "simulator_memory_budget_scope": "independent recent and older transcript pools",
+    }
+    users = manifest.get("users")
+    if not isinstance(users, list) or not users:
+        raise ValueError("Scaling source execution identity has no users")
+    common = None
+    source_hashes = {}
+    for row in users:
+        persona_id = row.get("persona_id")
+        path = Path(str(row.get("source_runtime_dir") or "")) / "run_config.json"
+        digest = (row.get("source_artifacts") or {}).get("run_config.json")
+        if not path.is_file() or not digest or _file_sha256(path) != digest:
+            raise ValueError("Scaling source run-config hash binding is missing or drifted")
+        config = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or any(config.get(field) != expected for field, expected in {
+            "schema_version": "personsim_run_config_v2",
+            "setting": "lifelong", "run_id": manifest.get("source_run_id"),
+            "persona_id": persona_id, "memory_system": manifest.get("memory_system"),
+        }.items()):
+            raise ValueError("Scaling source run-config execution identity differs from pool")
+        for field, expected in budget_fields.items():
+            value = config.get(field)
+            if value != expected or (type(expected) is int and type(value) is not int):
+                raise ValueError(f"new Scaling preflight requires recorded source protocol/budget: {field}")
+        strategy = config.get("evaluation_strategy")
+        if strategy not in {"single", "2plus1"}:
+            raise ValueError("Scaling source evaluation strategy is missing or invalid")
+        source_models = config.get("models")
+        settings = config.get("completion_settings")
+        if not isinstance(source_models, dict) or not isinstance(settings, dict):
+            raise ValueError("Scaling source model/completion identity is missing")
+        models = {}
+        completion = {}
+        for role in ("tested_agent", "user_simulator", "evaluator"):
+            model = source_models.get(role)
+            role_settings = settings.get(role)
+            if not isinstance(model, str) or not model.strip() or not isinstance(role_settings, dict):
+                raise ValueError(f"Scaling source model/completion identity is missing: {role}")
+            required = {"model", "temperature", "max_output_tokens", "request_parameter", "timeout_seconds", "max_retries"}
+            if (not required.issubset(role_settings) or role_settings.get("model") != model
+                    or role_settings.get("request_parameter") != "max_tokens"
+                    or type(role_settings.get("max_output_tokens")) is not int
+                    or role_settings["max_output_tokens"] < 1):
+                raise ValueError(f"Scaling source completion identity is invalid: {role}")
+            models[role] = model
+            completion[role] = {field: role_settings[field] for field in sorted(required)}
+        secondary = config.get("evaluator_secondary_model")
+        if ((strategy == "single" and secondary is not None)
+                or (strategy == "2plus1" and (not isinstance(secondary, str) or not secondary.strip()))):
+            raise ValueError("Scaling source secondary evaluator identity is missing or invalid")
+        embedding = config.get("embedding_model")
+        if not isinstance(embedding, str) or not embedding.strip() or "embedding_dimensions" not in config:
+            raise ValueError("Scaling source embedding identity is missing")
+        models.update({"evaluator_secondary": secondary, "embedding": embedding})
+        identity = {
+            "evaluation_strategy": strategy, "models": models,
+            "completion_settings": completion,
+            "embedding_dimensions": config["embedding_dimensions"],
+            "memory_profile": dict(budget_fields),
+        }
+        if common is not None and identity != common:
+            raise ValueError("Scaling source execution identity differs across Lifelong users")
+        common = identity
+        source_hashes[persona_id] = digest
+    return {
+        "schema_version": "personsim_native_source_execution_v1",
+        "source_run_id": manifest["source_run_id"],
+        "source_run_config_sha256_by_user": source_hashes,
+        **common,
+    }

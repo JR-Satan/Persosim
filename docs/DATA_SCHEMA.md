@@ -66,6 +66,15 @@ Do not embed evaluator `checks`, `need_exact`, fact authority, writer edges or
 answer annotations in runtime tasks. The loader rejects this hidden authority.
 The simulator reveals cues through its natural conversation turns; the tested
 agent is given its projected request/attachment and admissible retrieved history.
+`period_id` is a scheduling/analysis label, not a separate environment payload
+in the tested-agent projection. Context available to the agent is expressed in
+the request, attachment, observed dialogue and retrieved history. The runtime
+does not synthesize dates, weather or locations from a period label.
+
+The manifest release `public-2026-12-26-request-fix-v1` removes opening-request
+disclosures of remembered facts from `cap_009/task_038` and `pbg_002/task_044`
+in the 100-user runtime file. Their hidden requirements and evaluator facts are
+unchanged. Historical runs remain bound to their original file hashes.
 
 ## Evaluator lifelines and tasks
 

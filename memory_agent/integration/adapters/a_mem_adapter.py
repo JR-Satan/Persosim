@@ -58,6 +58,7 @@ _PERSONA_RE = re.compile(r"\[persona_id=([^\]]+)\]")
 _TASK_RE = re.compile(r"\[task_id=([^\]]+)\]")
 _TASK_INDEX_RE = re.compile(r"\[task_index=(\d+)\]")
 _SUCCESS_RE = re.compile(r"\[interaction_success=(true|false)\]")
+_SOURCE_TURNS_PREFIX = "[personsim_source_turns_v1] "
 
 
 def _note_dict(note: Any) -> dict[str, Any]:
@@ -345,7 +346,11 @@ class AMemAdapter:
                 f"[interaction_success={str(record.interaction_success).lower()}]"
             )
         ]
-        lines.extend(f"{turn['role']}: {turn['content']}" for turn in record.source_turns)
+        # JSON preserves the actual turn boundaries even when content itself
+        # contains newlines or a line starting with "user:" / "assistant:".
+        lines.append(_SOURCE_TURNS_PREFIX + json.dumps(
+            list(record.source_turns), ensure_ascii=False, separators=(",", ":")
+        ))
         return "\n".join(lines)
 
     def write_task(self, record: TaskMemoryRecord) -> WriteReceipt:
@@ -404,11 +409,43 @@ class AMemAdapter:
         vector hit overwrite the current task.  The Tested Agent therefore sees
         only the earlier user's stated constraints, values, and boundaries.
         """
-        user_turns = []
-        for line in content.splitlines()[1:]:
-            role, separator, value = line.partition(":")
-            if separator and role.strip().lower() == "user" and value.strip():
-                user_turns.append(f"User: {value.strip()}")
+        _, _, body = content.partition("\n")
+        if body.startswith(_SOURCE_TURNS_PREFIX):
+            turns = json.loads(body[len(_SOURCE_TURNS_PREFIX):])
+            if not isinstance(turns, list) or any(
+                not isinstance(turn, dict) or set(turn) != {"role", "content"}
+                or turn["role"] not in {"user", "assistant"}
+                or not isinstance(turn["content"], str)
+                for turn in turns
+            ):
+                raise ValueError("A-Mem source turns have invalid role/content boundaries")
+            return "\n".join(
+                f"User: {turn['content'].strip()}" for turn in turns
+                if turn["role"] == "user" and turn["content"].strip()
+            ).strip()
+        # Archived notes used line role labels. Keep full user continuations
+        # until the next explicit role, never treating unlabelled answer lines
+        # as user facts. Frozen stores remain untouched.
+        lines = content.splitlines()[1:]
+        user_turns: list[str] = []
+        current_role: str | None = None
+        current_lines: list[str] = []
+
+        def finish_turn() -> None:
+            if current_role == "user":
+                value = "\n".join(current_lines).strip()
+                if value:
+                    user_turns.append(f"User: {value}")
+
+        for line in lines:
+            match = re.match(r"^(user|assistant)\s*:\s?(.*)$", line, re.IGNORECASE)
+            if match:
+                finish_turn()
+                current_role = match.group(1).lower()
+                current_lines = [match.group(2)]
+            elif current_role == "user":
+                current_lines.append(line)
+        finish_turn()
         return "\n".join(user_turns).strip()
 
     def retrieve_self(self, query: str, limit: int) -> list[MemoryCandidate]:

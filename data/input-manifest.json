@@ -1,12 +1,14 @@
 {
+  "release_version": "public-2026-12-26-request-fix-v1",
+  "release_notes": "Removed two opening-request disclosures in 100user_lifeline.json; the 20user inputs and evaluator requirements are unchanged.",
   "files": {
     "100user_eval.json": {
       "bytes": 17389087,
       "sha256": "6ee1683a57369cb07a9211500ad59611a68ba2a645770fa4da8c80d27fc04333"
     },
     "100user_lifeline.json": {
-      "bytes": 6626930,
-      "sha256": "f2dd42748856bf72441d992d55c2bb52b66ab3711b931501390c719cfd46b21b"
+      "bytes": 6626780,
+      "sha256": "979280f4fc9f395f60297bb4ab862d7b4ee482d4d5bc2a7e284801ed6dc1688b"
     },
     "20user_eval.json": {
       "bytes": 5285809,
