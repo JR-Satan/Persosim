@@ -275,21 +275,12 @@ def build_condition_resources(
             "resume requires existing native-store and audit directories"
         )
 
-    # One private API configuration serves both the core runner and the native
-    # memory systems: ``configs/llm/api.local.md`` (see personsim_eval.paths).
     config_dir = repo_paths.LLM_CONFIG_DIR
-    # The caller (run_condition.py / api_routing) already resolved the routes,
-    # including a simulator-specific relay.  Do not reload the config and lose
-    # that override.
     # The caller already resolved routes and models; never reload and lose them.
     resolved_roles = role_settings if role_settings is not None else load_role_settings(config_dir)
     resolved_embedding = embedding_settings or load_embedding_settings(config_dir)
-    # Native memory-update LLM calls use the same OpenAI-compatible gateway as
-    # the relay key they are given (the tested-agent route); never a hardcoded
-    # provider URL.
-    memory_base_url = memory_base_url or getattr(
-        resolved_roles.get("tested_agent"), "base_url", None
-    )
+    if not memory_base_url:
+        raise ValueError("native memory updates require an explicit memory_base_url")
     preflight_binding = None
     if scaling_preflight_path is not None:
         preflight_binding = validate_scaling_preflight(

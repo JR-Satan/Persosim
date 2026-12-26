@@ -98,8 +98,8 @@ def resolve_api_credentials(
     values: dict[str, Any],
     overrides: dict[str, Any] | None = None,
     *,
-    api_key_envs: tuple[str, ...] = ("OPENAI_API_KEY",),
-    base_url_envs: tuple[str, ...] = ("OPENAI_BASE_URL",),
+    api_key_envs: tuple[str, ...] = (),
+    base_url_envs: tuple[str, ...] = (),
 ) -> tuple[str | None, str | None]:
     """Resolve explicit overrides, named environment bindings, then defaults."""
     overrides = overrides or {}
@@ -123,49 +123,8 @@ def _selected_config(
     return _load_api_config(config_dir)
 
 
-def _merge_config_sections(
-    base: dict[str, dict[str, str]],
-    override: dict[str, dict[str, str]],
-) -> dict[str, dict[str, str]]:
-    merged = {section: dict(values) for section, values in base.items()}
-    for section, values in override.items():
-        merged.setdefault(section, {}).update(values)
-    return merged
-
-
 def _load_api_config(config_dir: Path) -> dict[str, dict[str, str]]:
-    parsed: dict[str, dict[str, str]] = {"global": {}}
-    for path in (config_dir / "api.local.md", config_dir / "local_api.md"):
-        if path.exists():
-            parsed = _merge_config_sections(parsed, parse_markdown_api_config(path))
-    return parsed
-
-
-def _model_section_names(model: str) -> list[str]:
-    safe_model = re.sub(r"[^A-Za-z0-9]+", "_", model).strip("_")
-    return [
-        f"model.{model}",
-        f"model:{model}",
-        f"model_{safe_model}",
-    ]
-
-
-def _provider_section_names(model: str) -> list[str]:
-    lowered = model.lower()
-    if lowered.startswith("deepseek"):
-        return ["deepseek"]
-    if lowered.startswith("qwen"):
-        return ["qwen"]
-    return []
-
-
-def _use_fallback_api(overrides: dict[str, Any]) -> bool:
-    value = overrides.get("use_fallback_api")
-    if value is None:
-        value = os.environ.get("PERSONSIM_LLM_USE_FALLBACK")
-    if isinstance(value, bool):
-        return value
-    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+    return parse_markdown_api_config(config_dir / "api.local.md")
 
 
 def load_role_settings(
@@ -177,47 +136,12 @@ def load_role_settings(
 ) -> dict[str, RoleSettings]:
     overrides = overrides or {}
     parsed = _selected_config(config_dir, config_path, parsed_config)
-    global_values = parsed.get("global", {})
     settings: dict[str, RoleSettings] = {}
 
     for role in ROLES:
-        base_role_values = {
-            **global_values,
-            **parsed.get("generation", {}),
-            **parsed.get(role, {}),
-            **parsed.get(role.replace("_", "-"), {}),
-        }
+        role_values = parsed.get(role, {})
         role_overrides = overrides.get(role, {})
-        model = role_overrides.get("model") or base_role_values.get("model") or "deepseek-v4-flash"
-        model_values: dict[str, str] = {}
-        for section_name in _provider_section_names(str(model)):
-            model_values.update(parsed.get(section_name, {}))
-        for section_name in _model_section_names(str(model)):
-            model_values.update(parsed.get(section_name, {}))
-        role_values = {
-            **base_role_values,
-            **model_values,
-        }
-        # Explicit role credentials take precedence over shared/provider routes.
-        explicit_credentials: set[str] = set()
-        for section_name in (role, role.replace("_", "-")):
-            section = parsed.get(section_name, {})
-            for field in ("api_key", "base_url"):
-                keys = (field, field + "_env")
-                if any(key in section for key in keys):
-                    explicit_credentials.add(field)
-                    for key in keys:
-                        role_values.pop(key, None)
-                        if key in section:
-                            role_values[key] = section[key]
-        if _use_fallback_api(role_overrides):
-            fallback_key = role_values.get("fallback_api_key")
-            fallback_base_url = role_values.get("fallback_base_url")
-            if fallback_key:
-                role_values["api_key"] = fallback_key
-            if fallback_base_url:
-                role_values["base_url"] = fallback_base_url
-        model = role_overrides.get("model") or role_values.get("model") or model
+        model = role_overrides.get("model") or role_values.get("model") or "deepseek-v4-flash"
         temperature = float(
             role_overrides.get(
                 "temperature",
@@ -239,11 +163,7 @@ def load_role_settings(
         )
         if isinstance(response_format_json, str):
             response_format_json = response_format_json.strip().lower() in {"1", "true", "yes", "on"}
-        api_key, base_url = resolve_api_credentials(
-            role_values, role_overrides,
-            api_key_envs=() if "api_key" in explicit_credentials else ("OPENAI_API_KEY",),
-            base_url_envs=() if "base_url" in explicit_credentials else ("OPENAI_BASE_URL",),
-        )
+        api_key, base_url = resolve_api_credentials(role_values, role_overrides)
 
         settings[role] = RoleSettings(
             role=role,
@@ -268,37 +188,17 @@ def load_embedding_settings(
 ) -> EmbeddingSettings:
     overrides = overrides or {}
     parsed = _selected_config(config_dir, config_path, parsed_config)
-    # A dedicated embedding section overrides shared generation credentials.
-    generation_values = parsed.get("generation", {})
-    embedding_values = parsed.get("embedding", {})
-    values = {
-        **parsed.get("global", {}),
-        **generation_values,
-        **embedding_values,
-    }
-    explicit_credentials: set[str] = set()
-    for field in ("api_key", "base_url"):
-        keys = (field, field + "_env")
-        if any(key in embedding_values for key in keys):
-            explicit_credentials.add(field)
-            for key in keys:
-                values.pop(key, None)
-                if key in embedding_values:
-                    values[key] = embedding_values[key]
+    values = parsed.get("embedding", {})
     model = str(
         overrides.get("model")
-        or embedding_values.get("model")
+        or values.get("model")
         or DEFAULT_EMBEDDING_MODEL
     )
     dimensions_value = overrides.get(
-        "dimensions", embedding_values.get("dimensions")
+        "dimensions", values.get("dimensions")
     )
     dimensions = int(dimensions_value) if dimensions_value not in {None, ""} else None
-    api_key, base_url = resolve_api_credentials(
-        values, overrides,
-        api_key_envs=() if "api_key" in explicit_credentials else ("PERSONSIM_EMBEDDING_API_KEY",),
-        base_url_envs=() if "base_url" in explicit_credentials else ("PERSONSIM_EMBEDDING_BASE_URL",),
-    )
+    api_key, base_url = resolve_api_credentials(values, overrides)
     return EmbeddingSettings(
         model=model,
         dimensions=dimensions,

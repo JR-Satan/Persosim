@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         "peer_source_record_filter": source_filter,
         "target_persona_count": 20,
         "parallel_lifeline_limit": 20,
-        "relay_key_assignment": "worker_slot modulo five relay keys",
+        "relay_key_assignment": "configured tested-agent credentials",
     }
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)

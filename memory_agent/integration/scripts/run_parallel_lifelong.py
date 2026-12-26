@@ -35,14 +35,7 @@ RELAY_SLOT_COUNT = 5
 
 
 def _relay_slot(persona_index: int, system_index: int, system_count: int) -> int:
-    """Give each system its own relay slot for a persona.
-
-    The previous ``persona_index % 5`` mapping put all systems of the same
-    persona on one relay key.  Scaling runs four systems for the same persona,
-    so they serialized on a single slot.  Rotating by the flattened
-    (persona, system) index keeps the five-key invariant while letting the
-    systems run concurrently.
-    """
+    """Distribute persona/system jobs across the five scheduler slots."""
     if system_count < 1:
         raise ValueError("system_count must be positive")
     return ((persona_index * system_count + system_index) % RELAY_SLOT_COUNT) + 1
@@ -429,9 +422,7 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
     failed: list[str] = []
-    # A 10-user ceiling over the five relay keys means at most two concurrent
-    # users per key.  Keep that invariant when a fast user is replaced, rather
-    # than merely balancing the initial wave.
+    # Balance active users across scheduler slots as completed jobs are replaced.
     per_slot_capacity = max(1, (args.max_parallel_users + 4) // 5)
 
     def start(job: dict[str, Any]) -> bool:

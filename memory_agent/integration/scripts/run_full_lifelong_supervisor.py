@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             "total_tasks": 4000,
             "concurrency_dimension": "memory_system_campaign_processes",
             "relay_policy": "deterministic_five_slot_rotation_by_persona_order",
-            "evaluator_route": "official_deepseek",
+            "evaluator_route": "configured evaluator credentials",
         },
         "input_sha256": {
             "20user_lifeline.json": _sha256(DATA_DIR / "20user_lifeline.json"),

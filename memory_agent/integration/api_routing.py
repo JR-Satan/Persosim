@@ -13,7 +13,7 @@ from personsim_eval.config import (
 )
 
 
-RELAY_KEY_NAMES = tuple(f"key_{index:02d}" for index in range(1, 6))
+SCHEDULER_SLOT_COUNT = 5
 DEFAULT_AGENT_MODEL = "dashscope.deepseek-v4.1-flash-1017"
 DEFAULT_USER_SIMULATOR_MODEL = "dashscope.deepseek-v4.1-flash-1017"
 DEFAULT_EVALUATOR_MODEL = "dashscope.deepseek-v4.1-flash-1017"
@@ -94,23 +94,12 @@ def load_api_routing(
     user_simulator_model: str = DEFAULT_USER_SIMULATOR_MODEL,
     evaluator_model: str = DEFAULT_EVALUATOR_MODEL,
 ) -> ResolvedAPIRouting:
-    if relay_slot < 1 or relay_slot > len(RELAY_KEY_NAMES):
+    if relay_slot < 1 or relay_slot > SCHEDULER_SLOT_COUNT:
         raise ValueError("relay_slot must be between 1 and 5")
     config_path = config_path.resolve()
     parsed = parse_markdown_api_config(config_path)
-    if "tested_agent" in parsed:
-        agent_section = parsed["tested_agent"]
-    else:
-        # Retain support for private configurations used by existing runs.
-        pool = parsed.get("chatanywhere_pool", {})
-        relay_key_name = RELAY_KEY_NAMES[relay_slot - 1]
-        agent_section = {
-            "api_key": pool.get(relay_key_name, ""),
-            "api_key_env": pool.get(relay_key_name + "_env", ""),
-            "base_url": pool.get("base_url", ""),
-            "base_url_env": pool.get("base_url_env", ""),
-        }
-    evaluator_section = parsed.get("evaluator", parsed.get("deepseek", {}))
+    agent_section = parsed.get("tested_agent", {})
+    evaluator_section = parsed.get("evaluator", {})
     relay_key, relay_url = _route(agent_section)
     evaluator_key, evaluator_url = _route(evaluator_section)
     relay_api_key = _require({"api_key": relay_key}, "api_key", "tested_agent")
@@ -123,19 +112,13 @@ def load_api_routing(
     # Simulator and native memory-update credentials are independent roles.
     simulator_section = parsed.get("user_simulator", {})
     simulator_key, simulator_url = _route(simulator_section)
-    if "tested_agent" in parsed and "user_simulator" in parsed:
-        _require({"api_key": simulator_key}, "api_key", "user_simulator")
-        _require({"base_url": simulator_url}, "base_url", "user_simulator")
-    simulator_api_key = simulator_key or relay_api_key
-    simulator_base_url = simulator_url or relay_base_url
+    simulator_api_key = _require({"api_key": simulator_key}, "api_key", "user_simulator")
+    simulator_base_url = _require({"base_url": simulator_url}, "base_url", "user_simulator")
     # This route does not change the adapter's native memory-update model.
     memory_section = parsed.get("memory_agent", {})
     memory_key, memory_url = _route(memory_section)
-    if "tested_agent" in parsed and "memory_agent" in parsed:
-        _require({"api_key": memory_key}, "api_key", "memory_agent")
-        _require({"base_url": memory_url}, "base_url", "memory_agent")
-    memory_api_key = memory_key or relay_api_key
-    memory_base_url = memory_url or relay_base_url
+    memory_api_key = _require({"api_key": memory_key}, "api_key", "memory_agent")
+    memory_base_url = _require({"base_url": memory_url}, "base_url", "memory_agent")
     _public_endpoint(memory_base_url)
     _public_endpoint(simulator_base_url)
     role_settings = load_role_settings(
@@ -152,36 +135,32 @@ def load_api_routing(
                 # content.  Keep the tested model unchanged, but provide enough
                 # completion budget for a user-facing answer.
                 "max_output_tokens": 8192,
-                "use_fallback_api": False,
             },
             "user_simulator": {
                 "model": user_simulator_model,
                 "api_key": simulator_api_key,
                 "base_url": simulator_base_url,
                 "max_retries": DEFAULT_TRANSPORT_RETRIES,
-                "use_fallback_api": False,
             },
             "evaluator": {
                 "model": evaluator_model,
                 "api_key": evaluator_api_key,
                 "base_url": evaluator_base_url,
                 "max_retries": DEFAULT_TRANSPORT_RETRIES,
-                "use_fallback_api": False,
             },
         },
     )
     embedding_section = parsed.get("embedding", {})
     embedding_key, embedding_url = _route(embedding_section)
-    if "tested_agent" in parsed and "embedding" in parsed:
-        _require({"api_key": embedding_key}, "api_key", "embedding")
-        _require({"base_url": embedding_url}, "base_url", "embedding")
-    _public_endpoint(embedding_url or relay_base_url)
+    embedding_api_key = _require({"api_key": embedding_key}, "api_key", "embedding")
+    embedding_base_url = _require({"base_url": embedding_url}, "base_url", "embedding")
+    _public_endpoint(embedding_base_url)
     embedding_settings = load_embedding_settings(
         config_path.parent,
         parsed_config=parsed,
         overrides={
-            "api_key": embedding_key or relay_api_key,
-            "base_url": embedding_url or relay_base_url,
+            "api_key": embedding_api_key,
+            "base_url": embedding_base_url,
             "max_retries": DEFAULT_TRANSPORT_RETRIES,
         },
     )

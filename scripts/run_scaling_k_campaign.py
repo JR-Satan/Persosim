@@ -61,30 +61,22 @@ def _resolve_formal_routes(config: dict[str, dict[str, str]]) -> tuple[dict, dic
     """Resolve the same explicit-file environment bindings as Lifelong."""
     def route(values):
         return resolve_api_credentials(values, api_key_envs=(), base_url_envs=())
-    key, url = route(config.get("evaluator" if "evaluator" in config else "deepseek") or {})
+    key, url = route(config.get("evaluator") or {})
     if not key or not url:
         raise RuntimeError("[evaluator] configuration is incomplete")
-    pool = dict(config.get("chatanywhere_pool") or {})
-    if "tested_agent" in config:
-        tested_key, pool_url = route(config["tested_agent"])
-        keys = [tested_key]
-    else:
-        _, pool_url = route(pool)
-        keys = [route({
-            "api_key": pool.get(f"key_{index:02d}"),
-            "api_key_env": pool.get(f"key_{index:02d}_env"),
-        })[0] for index in range(1, 6)]
-    if not pool_url or any(not item for item in keys):
+    tested_key, pool_url = route(config.get("tested_agent") or {})
+    if not tested_key or not pool_url:
         raise RuntimeError("[tested_agent] configuration is incomplete")
+    keys = [tested_key]
     simulator_key, simulator_url = route(config.get("user_simulator") or {})
-    if "user_simulator" in config and (not simulator_key or not simulator_url):
+    if not simulator_key or not simulator_url:
         raise RuntimeError("[user_simulator] configuration is incomplete")
     embedding_key, embedding_url = route(config.get("embedding") or {})
-    if "embedding" in config and (not embedding_key or not embedding_url):
+    if not embedding_key or not embedding_url:
         raise RuntimeError("[embedding] configuration is incomplete")
     return ({"api_key": key, "base_url": url}, {"base_url": pool_url,
             "simulator_api_key": simulator_key, "simulator_base_url": simulator_url},
-            keys, embedding_key or keys[0], embedding_url or pool_url)
+            keys, embedding_key, embedding_url)
 
 
 class RoleSemaphoreClient:
@@ -125,24 +117,13 @@ class RoleSemaphoreClient:
 def _user_simulator_role_settings(
     *,
     model: str,
-    relay_api_key: str,
-    relay_base_url: str,
-    deepseek_api_key: str,
-    deepseek_base_url: str,
-    simulator_api_key: str | None = None,
-    simulator_base_url: str | None = None,
+    simulator_api_key: str,
+    simulator_base_url: str,
 ) -> RoleSettings:
-    routes = {
-        "gpt-4o-mini": (relay_api_key, relay_base_url),
-        "deepseek-v4-pro": (deepseek_api_key, deepseek_base_url),
-        "dashscope.deepseek-v4.1-flash-1017": (
-            deepseek_api_key,
-            deepseek_base_url,
-        ),
-    }
-    if model not in routes:
+    if model not in {"gpt-4o-mini", "deepseek-v4-pro", "dashscope.deepseek-v4.1-flash-1017"}:
         raise ValueError(f"unsupported user simulator model: {model}")
-    api_key, base_url = routes[model]
+    if not simulator_api_key or not simulator_base_url:
+        raise RuntimeError("[user_simulator] configuration is incomplete")
     return RoleSettings(
         role="user_simulator",
         model=model,
@@ -150,8 +131,8 @@ def _user_simulator_role_settings(
         max_output_tokens=2048,
         timeout_seconds=90,
         max_retries=1,
-        api_key=simulator_api_key or api_key,
-        base_url=simulator_base_url or base_url,
+        api_key=simulator_api_key,
+        base_url=simulator_base_url,
     )
 
 
@@ -555,7 +536,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.offline:
         deepseek = {"api_key": "offline", "base_url": "offline://evaluator"}
-        pool = {"base_url": "offline://relay"}
+        pool = {"base_url": "offline://relay", "simulator_api_key": "offline",
+                "simulator_base_url": "offline://user-simulator"}
         pool_keys = ["offline"] * 5
     else:
         config = parse_markdown_api_config(
@@ -699,12 +681,8 @@ def main(argv: list[str] | None = None) -> int:
             roles = {
                 "user_simulator": _user_simulator_role_settings(
                     model=lifeline_user_simulator_model,
-                    relay_api_key=pool_keys[slot % len(pool_keys)],
-                    relay_base_url=str(pool["base_url"]),
-                    deepseek_api_key=str(deepseek["api_key"]),
-                    deepseek_base_url=str(deepseek["base_url"]),
-                    simulator_api_key=pool.get("simulator_api_key"),
-                    simulator_base_url=pool.get("simulator_base_url"),
+                    simulator_api_key=pool["simulator_api_key"],
+                    simulator_base_url=pool["simulator_base_url"],
                 ),
                 "tested_agent": RoleSettings(
                     role="tested_agent",

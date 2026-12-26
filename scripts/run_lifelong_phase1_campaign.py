@@ -72,32 +72,24 @@ PERSONA_MAX_ATTEMPTS_DEFAULT = 3
 
 
 def _resolve_campaign_routes(config: dict[str, dict[str, str]]) -> dict[str, Any]:
-    """Read role credentials, retaining compatibility with older private files."""
+    """Read the independently configured credentials for each role."""
     def route(section: str) -> tuple[str | None, str | None]:
         return resolve_api_credentials(
             config.get(section) or {}, api_key_envs=(), base_url_envs=()
         )
 
-    evaluator_key, evaluator_url = route("evaluator" if "evaluator" in config else "deepseek")
+    evaluator_key, evaluator_url = route("evaluator")
     if not evaluator_key or not evaluator_url:
         raise RuntimeError("[evaluator] configuration is incomplete")
-    if "tested_agent" in config:
-        tested_key, tested_url = route("tested_agent")
-        tested_keys = [tested_key]
-    else:
-        pool = config.get("chatanywhere_pool") or {}
-        _, tested_url = route("chatanywhere_pool")
-        tested_keys = [resolve_api_credentials({
-            "api_key": pool.get(f"key_{index:02d}"),
-            "api_key_env": pool.get(f"key_{index:02d}_env"),
-        }, api_key_envs=(), base_url_envs=())[0] for index in range(1, 6)]
-    if not tested_url or any(not key for key in tested_keys):
+    tested_key, tested_url = route("tested_agent")
+    if not tested_key or not tested_url:
         raise RuntimeError("[tested_agent] configuration is incomplete")
+    tested_keys = [tested_key]
     simulator_key, simulator_url = route("user_simulator")
-    if "user_simulator" in config and (not simulator_key or not simulator_url):
+    if not simulator_key or not simulator_url:
         raise RuntimeError("[user_simulator] configuration is incomplete")
     embedding_key, embedding_url = route("embedding")
-    if "embedding" in config and (not embedding_key or not embedding_url):
+    if not embedding_key or not embedding_url:
         raise RuntimeError("[embedding] configuration is incomplete")
     embedding = config.get("embedding") or {}
     return {
@@ -111,8 +103,8 @@ def _resolve_campaign_routes(config: dict[str, dict[str, str]]) -> dict[str, Any
             model=str(embedding.get("model") or "text-embedding-3-small"),
             timeout_seconds=int(embedding.get("timeout_seconds") or 90),
             max_retries=int(embedding.get("max_retries") or 4),
-            api_key=embedding_key or tested_keys[0],
-            base_url=embedding_url or tested_url,
+            api_key=embedding_key,
+            base_url=embedding_url,
         ),
     }
 
@@ -358,9 +350,11 @@ def _run_persona(
     embedding_client_override: Any | None = None,
     recent_token_budget: int | None = None,
     tested_agent_max_output_tokens: int = 4096,
-    simulator_api_key: str | None = None,
-    simulator_base_url: str | None = None,
+    simulator_api_key: str,
+    simulator_base_url: str,
 ) -> dict[str, Any]:
+    if not simulator_api_key or not simulator_base_url:
+        raise RuntimeError("[user_simulator] configuration is incomplete")
     persona_dir = model_dir / persona_id
     completed = _completed_result(
         persona_dir=persona_dir,
@@ -384,10 +378,6 @@ def _run_persona(
         simulator_semaphore=simulator_semaphore,
     )
     embedding_client = embedding_client_override or _embedding_client()
-    simulator_uses_official_deepseek = user_simulator_model in {
-        "deepseek-v4-pro",
-        "dashscope.deepseek-v4.1-flash-1017",
-    }
     roles = {
         "user_simulator": RoleSettings(
             role="user_simulator",
@@ -397,8 +387,8 @@ def _run_persona(
             timeout_seconds=90,
             # The simulator is the tightest rate limit, so allow transport retries.
             max_retries=3,
-            api_key=simulator_api_key or (deepseek_key if simulator_uses_official_deepseek else pool_key),
-            base_url=simulator_base_url or (deepseek_url if simulator_uses_official_deepseek else pool_url),
+            api_key=simulator_api_key,
+            base_url=simulator_base_url,
         ),
         "tested_agent": RoleSettings(
             role="tested_agent",
@@ -494,6 +484,8 @@ def _run_fair_level(
     pool_url: str,
     deepseek_key: str,
     deepseek_url: str,
+    simulator_api_key: str,
+    simulator_base_url: str,
     runtime_hash: str,
     eval_hash: str,
     model_manifest: dict[str, Any],
@@ -563,6 +555,8 @@ def _run_fair_level(
                     pool_url=pool_url,
                     deepseek_key=deepseek_key,
                     deepseek_url=deepseek_url,
+                    simulator_api_key=simulator_api_key,
+                    simulator_base_url=simulator_base_url,
                     runtime_hash=runtime_hash,
                     eval_hash=eval_hash,
                     pro_semaphore=pro_semaphore,
@@ -815,8 +809,8 @@ def _run_models_jointly(
                     pool_url=spec["pool_url"],
                     deepseek_key=spec.get("deepseek_key") or deepseek_key,
                     deepseek_url=spec.get("deepseek_url") or deepseek_url,
-                    simulator_api_key=spec.get("simulator_api_key"),
-                    simulator_base_url=spec.get("simulator_base_url"),
+                    simulator_api_key=spec["simulator_api_key"],
+                    simulator_base_url=spec["simulator_base_url"],
                     runtime_hash=runtime_hash,
                     eval_hash=eval_hash,
                     pro_semaphore=pro_semaphore,
@@ -925,6 +919,8 @@ def _run_model_condition(
     pool_url: str,
     deepseek_key: str,
     deepseek_url: str,
+    simulator_api_key: str,
+    simulator_base_url: str,
     runtime_hash: str,
     eval_hash: str,
     pro_semaphore: threading.BoundedSemaphore,
@@ -1006,6 +1002,8 @@ def _run_model_condition(
         pool_url=pool_url,
         deepseek_key=deepseek_key,
         deepseek_url=deepseek_url,
+        simulator_api_key=simulator_api_key,
+        simulator_base_url=simulator_base_url,
         runtime_hash=runtime_hash,
         eval_hash=eval_hash,
         model_manifest=model_manifest,
@@ -1282,6 +1280,8 @@ def main(argv: list[str] | None = None) -> int:
             per_model_routes[slug] = {
                 "pool_keys": pool_keys,
                 "pool_url": str(pool["base_url"]),
+                "simulator_api_key": OFFLINE_CREDENTIAL,
+                "simulator_base_url": "offline://user-simulator",
                 "embedding_settings": offline_embedding_settings(),
             }
     else:
@@ -1290,14 +1290,7 @@ def main(argv: list[str] | None = None) -> int:
         # an unselected model must not require another private configuration.
         parsed_configs: dict[Path, dict[str, dict[str, str]]] = {}
         for slug in selected_slugs:
-            if args.api_config is not None:
-                model_config_path = args.api_config
-            else:
-                model_config_path = (
-                    API_CONFIG_PATH
-                    if slug == "deepseek_v4_flash"
-                    else API_CONFIG_PATH.with_name("api.external.local.md")
-                )
+            model_config_path = args.api_config or API_CONFIG_PATH
             config_path = Path(model_config_path).resolve()
             if not config_path.is_file():
                 raise RuntimeError(f"{slug}: API config is missing: {config_path}")
@@ -1460,8 +1453,8 @@ def main(argv: list[str] | None = None) -> int:
                 "embedding_settings": route["embedding_settings"],
                 "deepseek_key": route.get("deepseek_key", str(deepseek["api_key"])),
                 "deepseek_url": route.get("deepseek_url", str(deepseek["base_url"])),
-                "simulator_api_key": route.get("simulator_api_key"),
-                "simulator_base_url": route.get("simulator_base_url"),
+                "simulator_api_key": route["simulator_api_key"],
+                "simulator_base_url": route["simulator_base_url"],
             }
         )
     shared_slot_pool = (

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -24,8 +23,6 @@ from integration.api_routing import (
 from integration.runtime_factory import build_condition_resources, build_task_metadata
 
 
-# The handoff bundle keeps its local (gitignored) API config with the
-# PersonSim role/embedding configs, not directly under ``project/``.
 DEFAULT_API_CONFIG = repo_paths.API_CONFIG_PATH
 
 
@@ -49,7 +46,6 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--peer-k", type=int, default=1)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--allow-incomplete-pool", action="store_true")
-    parser.add_argument("--api-key-env", default=None)
     parser.add_argument("--api-config", type=Path, default=DEFAULT_API_CONFIG)
     parser.add_argument("--relay-slot", type=int, default=1)
     parser.add_argument("--agent-model", default=DEFAULT_AGENT_MODEL)
@@ -73,25 +69,17 @@ def main(argv: list[str] | None = None) -> int:
         args.setting != "scaling" or args.peer_k != 2
     ):
         raise ValueError("--scaling-preflight requires --setting scaling --peer-k 2")
-    if args.api_key_env:
-        api_key = os.getenv(args.api_key_env, "")
-        if not api_key:
-            raise RuntimeError(f"missing API key environment variable: {args.api_key_env}")
-        role_settings = None
-        embedding_settings = None
-        memory_base_url = None
-    else:
-        routing = load_api_routing(
-            args.api_config,
-            relay_slot=args.relay_slot,
-            agent_model=args.agent_model,
-            user_simulator_model=args.user_simulator_model,
-            evaluator_model=args.evaluator_model,
-        )
-        api_key = routing.memory_api_key
-        role_settings = routing.role_settings
-        embedding_settings = routing.embedding_settings
-        memory_base_url = routing.memory_base_url
+    routing = load_api_routing(
+        args.api_config,
+        relay_slot=args.relay_slot,
+        agent_model=args.agent_model,
+        user_simulator_model=args.user_simulator_model,
+        evaluator_model=args.evaluator_model,
+    )
+    api_key = routing.memory_api_key
+    role_settings = routing.role_settings
+    embedding_settings = routing.embedding_settings
+    memory_base_url = routing.memory_base_url
     metadata = build_task_metadata(args.data_dir, args.persona_id)
     ordered_task_ids = tuple(
         task_id
